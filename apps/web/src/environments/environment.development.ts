@@ -1,10 +1,8 @@
 import type { Environment } from './environment.model';
 import { baseEnvironment } from './environment.base';
 
-/** 本機開發：遊戲後端跑在 localhost:8787（npm run dev:server） */
+/** 本機開發：與正式環境相同，只是不壓縮、不啟用 Service Worker。 */
 export const environment: Environment = {
   ...baseEnvironment,
   production: false,
-  gameHttpUrl: 'http://localhost:8787',
-  gameWsUrl: 'ws://localhost:8787/ws',
 };

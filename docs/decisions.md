@@ -105,3 +105,14 @@ pos(t) = [ t + (w·P / 2π) · ( sin(2πt/P + φ) − sin φ ) ] / itemMs
 - 大螢幕背景取自主辦方提供的 SVG（`design/source/background.svg`）內嵌的主視覺點陣圖。
 - 菜單頁的 Figma 畫面未取得，版面比照節目表。
 - 相框為 `scripts/make-placeholder-frame.ts` 產生的 PLACEHOLDER，待主辦方提供吉祥物獨立圖層。
+
+## 7. 靜態版（static 分支）
+
+- **D13 全面靜態化（2026-12-03，使用者決定）**：員工登入、賓果、中獎名單都改成靜態 JSON，部署在 GitHub Pages；更新內容＝改 `assets/content` 的 JSON 後重新部署。移除 Firebase（Firestore、Auth、`/staff`）、賓果伺服器（`apps/game-server`、SQLite、WebSocket）、`/host`、`/display`、可瞄準轉盤（`shared/reel.ts`）。`packages/game-engine` 只剩 `generateCard` 被前端使用。
+- **員工編號只是索引，不是驗證**：名冊 `roster.json` 是公開檔案（只放編號、桌次、座號，不放姓名）。領獎一律在現場核對識別證。
+- **賓果卡由員工編號決定**：`cardFor(empId, cardSalt)` 用固定種子亂數（`core/bingo-static.ts`），不需要伺服器配卡，主持人的核對頁（`/verify`）可用同一函式重算。`cardSalt` 活動開始後不可改。
+- **賓果流程**：分階段開號（每階段約 5 個，間隔半小時），每階段改一次 `bingo.json` 並部署。號碼不可預先放進 repo（公開的 git 歷史）。得獎由主持人核對後寫進 `winners.json`，沒有名額、排名、驗證碼機制。
+- **每階段會有多少人連線**要先決定（累計 15 個號碼約 6 人、20 個約 22 人、25 個約 64 人、30 個約 144 人，以 1,000 張隨機卡、任一條線模擬；`linesRequired` 可調高）。
+- **GitHub Pages 的取捨**：公開 repo、無法自訂標頭（只有 meta noindex）、預設快取 10 分鐘（內容 JSON 一律用 `fetch(..., { cache: 'no-cache' })`）、沒有 rewrite（建置後複製 `index.html` 為 `404.html` 當 SPA fallback）、專案網站在子路徑（`--base-href /<repo>/`；manifest 的 `start_url` 改成相對路徑）。
+- **發布前檢查**：`scripts/validate-content.mjs` 在 CI 建置前執行，格式錯誤不部署（得獎員編不在名冊只警告）。
+- **Git 作者**：此 repo 的本機 git 設定使用 GitHub noreply 信箱，避免公開 repo 暴露個人信箱。

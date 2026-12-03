@@ -40,8 +40,6 @@
             ],
             "serviceWorker": "ngsw-config.json",
             "allowedCommonJsDependencies": [
-              "qrcode",
-              "dijkstrajs",
               "papaparse"
             ]
           },

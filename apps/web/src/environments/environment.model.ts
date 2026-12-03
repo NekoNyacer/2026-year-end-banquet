@@ -1,21 +1,6 @@
-/** 前端設定集中於此（規格 §5.1）。外部帳號相關值以 [待確認] 標示，部署前替換。 */
-export interface FirebaseWebConfig {
-  apiKey: string;
-  authDomain: string;
-  projectId: string;
-  appId: string;
-  storageBucket?: string;
-  messagingSenderId?: string;
-}
-
+/** 前端設定集中於此。靜態版：沒有後端，內容都在 assets/content 的 JSON。 */
 export interface Environment {
   production: boolean;
-  /** 遊戲後端 HTTP 根網址（/status、/healthz） */
-  gameHttpUrl: string;
-  /** 遊戲後端 WebSocket 端點 */
-  gameWsUrl: string;
-  /** null = 尚未設定 Firebase；中獎名單改顯示示範資料、後台顯示設定說明 */
-  firebaseConfig: FirebaseWebConfig | null;
   features: {
     /** 自願分享照片（預設關閉） */
     photoShare: boolean;
@@ -24,6 +9,11 @@ export interface Environment {
   photoShareUrl: string;
   /** 頁尾顯示的短網址文字 [待確認] */
   shortUrl: string;
+  /**
+   * 賓果卡的亂數種子前綴：賓果卡 = f(cardSalt, 員工編號)。
+   * 活動前改了它，所有人的卡都會重新洗牌；活動開始後不要改。
+   */
+  cardSalt: string;
   event: {
     title: string;
     subtitle: string;

@@ -1,0 +1,11 @@
+{
+  "updatedAt": "2027-01-15T20:12:00+08:00",
+  "demo": true,
+  "title": "賓果大挑戰",
+  "linesRequired": 1,
+  "stages": [
+    { "id": "s1", "title": "第 1 階段", "at": "19:00", "numbers": [7, 23, 41, 58, 70] },
+    { "id": "s2", "title": "第 2 階段", "at": "20:10", "numbers": [12, 34, 52, 63, 9] },
+    { "id": "s3", "title": "第 3 階段", "at": "21:00", "numbers": [] }
+  ]
+}

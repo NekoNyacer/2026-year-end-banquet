@@ -1,8 +1,0 @@
-# 本機測試用覆寫檔：只啟動 game-server，並把 8787 埠開在 127.0.0.1（不啟動 cloudflared）。
-# 在 deploy/ 目錄執行（-p 用不同的專案名稱，資料磁碟區才不會和正式的 yearend_game-data 共用）：
-#   docker compose -p yearend-dev --env-file ../apps/game-server/.env -f docker-compose.yml -f docker-compose.local.yml up -d --build game-server
-# 前端 dev server（npm run dev:web）即可連 ws://localhost:8787/ws。活動當天不要用這個檔案。
-services:
-  game-server:
-    ports:
-      - "127.0.0.1:8787:8787"

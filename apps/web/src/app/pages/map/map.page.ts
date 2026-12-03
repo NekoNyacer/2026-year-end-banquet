@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 import { IonContent, IonHeader, IonRouterLinkWithHref } from '@ionic/angular';
 import { environment } from '../../../environments/environment';
 import { loadContent, type ScheduleDoc } from '../../core/content';
-import { BINGO_STATUS_LABEL, fetchBingoStatus, type BingoStatus } from '../../core/game-status';
+import { BingoSource } from '../../core/bingo-source';
+import { Identity } from '../../core/identity';
 import { scheduleState, sortByTime } from '../../core/time';
 import { TabNav, tabTransition, type TabKey } from '../../shared/tab-nav';
 
@@ -69,7 +70,7 @@ interface Tile {
           }
         </nav>
 
-        <!-- <a class="bingo flex items-center gap-3 rounded-box px-4 py-4" routerLink="/bingo" routerDirection="root">
+        <a class="bingo flex items-center gap-3 rounded-box px-4 py-4" routerLink="/bingo" routerDirection="root">
           <svg viewBox="0 0 24 24" class="size-7 shrink-0 fill-none stroke-primary stroke-[1.8]" aria-hidden="true">
             <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8L12 3.2Z" stroke-linejoin="round" />
           </svg>
@@ -78,7 +79,19 @@ interface Tile {
             <span class="text-sm text-muted">{{ bingoText() }}</span>
           </span>
           <span class="badge font-bold" [class]="bingoBadgeClass()">{{ bingoLabel() }}</span>
-        </a> -->
+        </a>
+
+        <p class="text-center text-sm font-bold text-muted">
+          @if (identity.empId(); as id) {
+            員工編號 {{ id }}
+            @if (identity.seat(); as s) {
+              ・第 {{ s.table }} 桌 {{ s.seat }} 號
+            }
+            ・<a class="underline underline-offset-2" routerLink="/" routerDirection="root">更換</a>
+          } @else {
+            <a class="underline underline-offset-2" routerLink="/" routerDirection="root">輸入員工編號</a>，取得賓果卡與座位
+          }
+        </p>
 
         <!-- <footer class="mt-4"> -->
           <!-- <p class="mb-1 text-center font-bold tracking-wider">{{ env.shortUrl }}</p> -->
@@ -109,7 +122,8 @@ export class MapPage implements OnDestroy {
 
   private readonly schedule = signal<ScheduleDoc | null>(null);
   private readonly clock = signal(Date.now());
-  protected readonly bingo = signal<{ status: BingoStatus; roundTitle?: string } | null>(null);
+  protected readonly identity = inject(Identity);
+  private readonly bingoSrc = inject(BingoSource);
   private readonly timer = setInterval(() => this.clock.set(Date.now()), 30_000);
 
   protected readonly now = computed(() => {
@@ -134,28 +148,19 @@ export class MapPage implements OnDestroy {
     };
   });
 
-  protected readonly bingoLabel = computed(() => {
-    const b = this.bingo();
-    return b ? BINGO_STATUS_LABEL[b.status] : '查詢中';
-  });
-  protected readonly bingoBadgeClass = computed(() => {
-    const s = this.bingo()?.status;
-    return s === 'running' ? 'badge-primary' : s === 'waiting' ? 'badge-accent' : 'border-0 bg-base-300 text-base-content';
-  });
+  protected readonly bingoLabel = computed(() => (this.bingoSrc.drawn().length ? '進行中' : '即將開始'));
+  protected readonly bingoBadgeClass = computed(() => (this.bingoSrc.drawn().length ? 'badge-primary' : 'badge-accent'));
   protected readonly bingoText = computed(() => {
-    const b = this.bingo();
-    if (!b) return '正在確認遊戲狀態…';
-    if (b.status === 'offline') return '遊戲伺服器目前未連線，其他功能不受影響';
-    if (b.status === 'idle') return '神秘活動・即將公開';
-    if (b.status === 'ended') return '本場遊戲已結束';
-    return b.roundTitle ? `本輪：${b.roundTitle}` : '點這裡加入遊戲';
+    const n = this.bingoSrc.drawn().length;
+    return n ? `已開出 ${n} 個號碼，看看你連線了嗎` : '各階段會公布號碼，先看看你的卡';
   });
 
   constructor() {
     loadContent<ScheduleDoc>('schedule')
       .then((d) => this.schedule.set(d))
       .catch(() => this.schedule.set({ updatedAt: '', note: '', items: [] }));
-    void fetchBingoStatus().then((b) => this.bingo.set(b));
+    this.bingoSrc.refreshIfStale();
+    if (this.identity.empId()) this.identity.ensureRoster().catch(() => undefined);
   }
 
   ngOnDestroy(): void {

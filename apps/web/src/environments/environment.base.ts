@@ -6,12 +6,10 @@ import type { Environment } from './environment.model';
  */
 export const baseEnvironment: Environment = {
   production: true,
-  gameHttpUrl: 'https://game.example.invalid', // [待確認] 遊戲網域（Cloudflare 具名通道）
-  gameWsUrl: 'wss://game.example.invalid/ws', // [待確認]
-  firebaseConfig: null, // [待確認] Firebase 專案建立後填入 firebaseConfig
   features: { photoShare: false },
   photoShareUrl: '', // [待確認] 收件工具網址
   shortUrl: 'example.invalid/party', // [待確認] 短網址
+  cardSalt: 'yearend-2027-v1',
   event: {
     title: '夢想嘉年華',
     subtitle: '2027.01.15（五）旺年會 · 北中南三地連線',

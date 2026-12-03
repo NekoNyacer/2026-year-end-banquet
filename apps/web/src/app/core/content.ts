@@ -1,4 +1,4 @@
-/** 靜態內容（節目表、菜單）的型別與讀取。改內容＝改 JSON 後重新部署。 */
+/** 靜態內容的型別與讀取。改內容＝改 assets/content 下的 JSON 後重新部署。 */
 export interface ScheduleItem {
   time: string;
   title: string;
@@ -27,12 +27,14 @@ export interface MenuDoc {
   dishes: Dish[];
 }
 
+export type ContentName = 'schedule' | 'menu' | 'winners' | 'bingo' | 'roster';
+
 /**
  * 讀取 assets/content 下的 JSON。
- * 使用 no-cache 讓瀏覽器每次都向伺服器驗證（搭配 Hosting 的短 max-age）；
+ * 使用 no-cache 讓瀏覽器每次都向伺服器驗證（GitHub Pages 預設 max-age=600，不加的話最久 10 分鐘看不到新資料）；
  * 離線時由 Service Worker 的 freshness 策略回傳快取版本。
  */
-export async function loadContent<T>(name: 'schedule' | 'menu'): Promise<T> {
+export async function loadContent<T>(name: ContentName): Promise<T> {
   const res = await fetch(`assets/content/${name}.json`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;

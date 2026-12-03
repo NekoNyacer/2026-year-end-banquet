@@ -10,7 +10,8 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "paths": {
-      "@yearend/shared": ["../../packages/shared/src/index.ts"]
+      "@yearend/shared": ["../../packages/shared/src/index.ts"],
+      "@yearend/game-engine/card": ["../../packages/game-engine/src/card.ts"]
     }
   },
   "angularCompilerOptions": {

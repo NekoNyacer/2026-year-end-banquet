@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { BINGO_COLUMNS, CARD_SIZE, FREE_CELL_INDEX } from '@yearend/shared';
 
-/** 12 條線（5 橫、5 直、2 斜），與伺服器判定一致 */
+/** 12 條線（5 橫、5 直、2 斜） */
 const LINES: number[][] = (() => {
   const lines: number[][] = [];
   for (let r = 0; r < CARD_SIZE; r++) lines.push(Array.from({ length: CARD_SIZE }, (_, c) => r * CARD_SIZE + c));
@@ -11,7 +11,7 @@ const LINES: number[][] = (() => {
   return lines;
 })();
 
-/** 本機計算已連成的線（只用於提示；是否得獎一律由伺服器驗證） */
+/** 本機計算已連成的線（靜態版沒有伺服器，是否得獎由主持人當場核對） */
 export function completedLines(card: readonly number[], drawn: ReadonlySet<number>): number[][] {
   const marked = (i: number) => i === FREE_CELL_INDEX || drawn.has(card[i]!);
   return LINES.filter((line) => line.every(marked));
@@ -31,7 +31,7 @@ export function completedLines(card: readonly number[], drawn: ReadonlySet<numbe
           class="cell relative grid aspect-square place-items-center rounded-xl text-[22px] font-black tabular-nums"
           [class.cell-on]="isOn(i)"
           [class.cell-line]="inLine().has(i)"
-          [class.cell-last]="n === lastNumber() && n !== 0"
+          [class.cell-last]="n !== 0 && recentSet().has(n)"
           [attr.aria-label]="i === free ? '免費格' : (n + (isOn(i) ? '，已開出' : ''))"
         >
           @if (i === free) {
@@ -76,11 +76,13 @@ export function completedLines(card: readonly number[], drawn: ReadonlySet<numbe
 export class BingoCard {
   readonly card = input.required<number[]>();
   readonly drawn = input.required<number[]>();
-  readonly lastNumber = input<number | null>(null);
+  /** 最新一個階段開出的號碼：卡上有的格子會閃一下 */
+  readonly recent = input<number[]>([]);
 
   protected readonly letters = BINGO_COLUMNS;
   protected readonly free = FREE_CELL_INDEX;
   private readonly drawnSet = computed(() => new Set(this.drawn()));
+  protected readonly recentSet = computed(() => new Set(this.recent()));
   protected readonly inLine = computed(() => new Set(completedLines(this.card(), this.drawnSet()).flat()));
 
   protected isOn(i: number): boolean {

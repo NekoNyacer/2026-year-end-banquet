@@ -5,7 +5,8 @@
   "type": "module",
   "description": "純 TypeScript 賓果引擎：無 I/O，RNG、時鐘與雜湊由外部注入，狀態可序列化",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./card": "./src/card.ts"
   },
   "scripts": {
     "test": "vitest run",

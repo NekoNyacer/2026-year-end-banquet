@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonContent, IonHeader, IonRefresher, IonRefresherContent } from '@ionic/angular';
-import { fetchPublishedWinners } from '../../core/firebase';
+import { Identity } from '../../core/identity';
 import { readJson, writeJson } from '../../core/storage';
 import { taipeiTime } from '../../core/time';
 import { filterWinners, prizeOptions, type WinnersDoc } from '../../core/winners';
+import { fetchPublishedWinners } from '../../core/winners-source';
 import { PageHeader } from '../../shared/page-header';
 
 interface Cached {
@@ -61,7 +62,11 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
         </section>
 
         @if (cache()?.demo) {
-          <div role="note" class="alert alert-info alert-soft text-[15px]">目前顯示示範資料（尚未設定 Firebase），不是正式名單。</div>
+          <div role="note" class="alert alert-info alert-soft text-[15px]">目前顯示的是示範資料，不是正式名單。</div>
+        }
+
+        @for (m of mine(); track $index) {
+          <div role="status" class="alert alert-success alert-soft text-[15px] font-bold">恭喜！你得到「{{ m.prize }}」（{{ m.batch }}），請依現場公告領獎。</div>
         }
 
         @if (error()) {
@@ -140,11 +145,19 @@ export class WinnersPage implements OnDestroy {
   protected readonly query = signal('');
   protected readonly prize = signal('');
   private cooldownTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly identity = inject(Identity);
 
   protected readonly prizes = computed(() => ['', ...prizeOptions(this.cache()?.doc ?? { version: 0, publishedAtMs: null, batches: [] })]);
   protected readonly batches = computed(() => {
     const c = this.cache();
     return c ? filterWinners(c.doc, this.query(), this.prize()) : [];
+  });
+  /** 登入的員工編號出現在名單裡的得獎紀錄 */
+  protected readonly mine = computed(() => {
+    const id = this.identity.empId();
+    const c = this.cache();
+    if (!id || !c) return [];
+    return c.doc.batches.flatMap((b) => b.rows.filter((r) => r.empId.toUpperCase() === id).map((r) => ({ prize: r.prize, batch: b.title })));
   });
   protected readonly hasFilter = computed(() => this.query().trim() !== '' || this.prize() !== '');
 

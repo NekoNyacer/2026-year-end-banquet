@@ -24,8 +24,6 @@ export const routes: Routes = [
     ],
   },
   { path: 'photo', loadComponent: () => import('./pages/photo/photo.page').then((m) => m.PhotoPage), title: '吉祥物拍照｜夢想嘉年華' },
-  { path: 'staff', loadComponent: () => import('./pages/staff/staff.page').then((m) => m.StaffPage), title: '名單後台｜夢想嘉年華' },
-  { path: 'host', loadComponent: () => import('./pages/host/host.page').then((m) => m.HostPage), title: '賓果主持台' },
-  { path: 'display', loadComponent: () => import('./pages/display/display.page').then((m) => m.DisplayPage), title: '賓果大螢幕' },
+  { path: 'verify', loadComponent: () => import('./pages/verify/verify.page').then((m) => m.VerifyPage), title: '賓果核對' },
   { path: '**', redirectTo: '' },
 ];

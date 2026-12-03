@@ -1,5 +1,0 @@
-# 規則測試映像只需要這些檔案
-node_modules
-.firebase
-*.log
-.firebaserc

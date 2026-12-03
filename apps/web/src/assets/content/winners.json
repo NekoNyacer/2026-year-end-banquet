@@ -1,4 +1,5 @@
 {
+  "demo": true,
   "version": 2,
   "publishedAt": "2027-01-15T20:14:00+08:00",
   "updatedBy": "demo",
@@ -20,8 +21,8 @@
         { "prize": "頭獎", "name": "範例姓名 A", "empId": "000001" },
         { "prize": "二獎", "name": "範例姓名 B", "empId": "000012" },
         { "prize": "二獎", "name": "範例姓名 C", "empId": "000123" },
-        { "prize": "三獎", "name": "範例姓名 D", "empId": "001234" },
-        { "prize": "三獎", "name": "範例姓名 E", "empId": "012345" }
+        { "prize": "三獎", "name": "範例姓名 D", "empId": "000234" },
+        { "prize": "三獎", "name": "範例姓名 E", "empId": "000345" }
       ]
     }
   ]
