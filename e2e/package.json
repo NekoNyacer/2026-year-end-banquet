@@ -1,0 +1,15 @@
+{
+  "name": "@yearend/e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "手機 viewport 端到端測試（Playwright，獨立套件，不在 workspaces 內）。在 Docker 裡跑：npm run test:docker",
+  "scripts": {
+    "test": "playwright test",
+    "test:docker": "node run-docker.mjs",
+    "report": "playwright show-report playwright-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 管理者 UID：請指定工作人員先登入 /staff 一次，畫面會顯示 UID，填入後重新部署（規格 §11.1）
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid in ['REPLACE_WITH_UID_1', 'REPLACE_WITH_UID_2'];
+    }
+    match /winners_published/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /winners_draft/{doc} {
+      allow read, write: if isAdmin();
+    }
+    match /audit/{doc} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

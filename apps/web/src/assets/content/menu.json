@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-12-03T09:00:00+08:00",
+  "note": "實際上菜順序可能依現場調整",
+  "dishes": [
+    { "order": 1, "name": "範例菜色 A", "desc": "範例說明文字", "region": "台北", "tags": [] },
+    { "order": 2, "name": "範例菜色 B", "desc": "", "region": "台北", "tags": ["素"] },
+    { "order": 3, "name": "範例菜色 C", "desc": "範例說明文字", "region": "台中", "tags": ["含堅果"] },
+    { "order": 4, "name": "範例菜色 D", "desc": "", "region": "台中", "tags": [] },
+    { "order": 5, "name": "範例菜色 E", "desc": "", "region": "高雄", "tags": ["含甲殼類"] },
+    { "order": 6, "name": "範例菜色 F", "desc": "範例說明文字", "region": "高雄", "tags": [] },
+    { "order": 7, "name": "範例菜色 G", "desc": "", "region": "台北", "tags": ["素"] },
+    { "order": 8, "name": "範例甜點 H", "desc": "", "region": "台中", "tags": [] }
+  ]
+}

@@ -1,0 +1,116 @@
+/*
+ * 樣式分層（由低到高）：ionic → Tailwind theme/base/components/utilities
+ * - Ionic 只保留版面必需的 core/structure（ion-app、ion-content、header/footer、安全區），
+ *   放在最低的 ionic layer，Tailwind/DaisyUI 一律可以蓋過。
+ * - Ionic 的 normalize/typography 不載入，改由 Tailwind Preflight 負責重置。
+ * - 看得到的元件（按鈕、卡片、徽章、輸入框、表格、底部導覽）一律用 DaisyUI。
+ */
+@layer ionic, theme, base, components, utilities;
+
+@import '@ionic/angular/css/core.css' layer(ionic);
+@import '@ionic/angular/css/structure.css' layer(ionic);
+
+@import 'tailwindcss';
+@source './app';
+
+@plugin 'daisyui' {
+  themes: false;
+}
+
+/* DaisyUI 自訂主題：色票取自 Figma 與主視覺 SVG。之後調整外觀改這裡即可。 */
+@plugin 'daisyui/theme' {
+  name: 'carnival';
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #ffffff; /* 卡片、輸入框 */
+  --color-base-200: #fff3e1; /* 頁面底色（奶油） */
+  --color-base-300: #f3dcbf; /* 米色：提示框、獎項標籤 */
+  --color-base-content: #253557; /* 深藍文字 */
+  --color-primary: #dd403b; /* 紅：主要按鈕、進行中 */
+  --color-primary-content: #ffffff;
+  --color-secondary: #3a9ed7; /* 天空藍：頁首 */
+  --color-secondary-content: #ffffff;
+  --color-accent: #f5b75d; /* 金：強調、選中 */
+  --color-accent-content: #253557;
+  --color-neutral: #253557; /* 深藍：導覽列、深色按鈕 */
+  --color-neutral-content: #ffffff;
+  --color-info: #3a9ed7;
+  --color-info-content: #ffffff;
+  --color-success: #2e7d4f;
+  --color-success-content: #ffffff;
+  --color-warning: #f5b75d;
+  --color-warning-content: #253557;
+  --color-error: #c62f2b;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 2rem;
+  --radius-field: 2rem; /* 按鈕、輸入框為膠囊形 */
+  --radius-box: 1.125rem; /* 卡片 18px */
+  --size-selector: 0.25rem;
+  --size-field: 0.3rem; /* 按鈕／輸入框高 48px，符合 ≥44px 點擊區 */
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* 額外的品牌色與字型（Tailwind 工具類別，例如 bg-sky、text-gold-bright） */
+@theme static {
+  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', system-ui, sans-serif;
+  --color-sky: #3a9ed7;
+  --color-cream: #fff3e1;
+  --color-beige: #f3dcbf;
+  --color-navy: #253557;
+  --color-gold: #f5b75d;
+  --color-gold-bright: #ffd166;
+  --color-line: #efdfc8;
+  --color-muted: #6f7486;
+}
+
+/* Ionic 的 CSS 變數（Ionic 元件內部在 Shadow DOM，只能用變數調整） */
+:root {
+  --ion-font-family: var(--font-sans);
+  --ion-background-color: #fff3e1;
+  --ion-text-color: #253557;
+  --ion-color-primary: #dd403b;
+  --ion-color-primary-rgb: 221, 64, 59;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #c23934;
+  --ion-color-primary-tint: #e0534f;
+}
+
+@layer base {
+  html,
+  body {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    color: var(--color-base-content);
+    background: var(--color-base-200);
+  }
+}
+
+/* 少量跨頁共用的版面類別 */
+@layer components {
+  .page-pad {
+    padding: 16px 20px 28px;
+  }
+  .fine-print {
+    color: var(--color-muted);
+    font-size: 14px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .card-line {
+    border: 1.5px solid var(--color-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

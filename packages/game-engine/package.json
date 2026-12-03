@@ -1,0 +1,17 @@
+{
+  "name": "@yearend/game-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "純 TypeScript 賓果引擎：無 I/O，RNG、時鐘與雜湊由外部注入，狀態可序列化",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@yearend/shared": "1.0.0"
+  }
+}

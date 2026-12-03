@@ -1,0 +1,10 @@
+{
+  "name": "夢想嘉年華",
+  "short_name": "夢想嘉年華",
+  "lang": "zh-Hant-TW",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff3e1",
+  "theme_color": "#3a9ed7",
+  "icons": [{ "src": "favicon.png", "sizes": "64x64", "type": "image/png" }]
+}

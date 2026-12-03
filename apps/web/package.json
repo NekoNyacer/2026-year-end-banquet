@@ -1,0 +1,43 @@
+{
+  "name": "@yearend/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "尾牙互動網頁前端（Angular + Ionic）",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test --watch=false",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "build:e2e": "ng build --configuration production,e2e"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.2",
+    "@angular/compiler": "^22.3.2",
+    "@angular/core": "^22.3.2",
+    "@angular/forms": "^22.3.2",
+    "@angular/platform-browser": "^22.3.2",
+    "@angular/router": "^22.3.2",
+    "@angular/service-worker": "^22.3.2",
+    "@ionic/angular": "^9.0.14",
+    "@yearend/shared": "1.0.0",
+    "firebase": "^13.4.0",
+    "ionicons": "^8.1.1",
+    "papaparse": "^5.7.1",
+    "qrcode": "^1.5.4",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.2",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/papaparse": "^5.5.2",
+    "@types/qrcode": "^1.5.6",
+    "daisyui": "^5.8.3",
+    "jsdom": "^31.0.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5"
+  }
+}

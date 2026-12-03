@@ -1,0 +1,16 @@
+{
+  "frames": [
+    {
+      "id": "yangji-1",
+      "name": "羊吉祥物（PLACEHOLDER）",
+      "src": "assets/frames/yangji-1.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "yangji-2",
+      "name": "向量相框（PLACEHOLDER）",
+      "src": "assets/frames/yangji-2.svg",
+      "output": { "w": 1080, "h": 1440 }
+    }
+  ]
+}

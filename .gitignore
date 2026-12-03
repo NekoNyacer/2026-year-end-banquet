@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+.env
+deploy/.env
+deploy/data/
+deploy/backups/
+apps/game-server/backups/
+apps/game-server/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+test-results/
+playwright-report/
+.firebase/

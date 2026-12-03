@@ -1,0 +1,29 @@
+{
+  "name": "yearend-party",
+  "private": true,
+  "description": "2027 尾牙互動網頁（Angular + Ionic 前端、家用 Node 賓果後端）",
+  "workspaces": [
+    "packages/shared",
+    "packages/game-engine",
+    "apps/game-server",
+    "apps/web"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "test:engine": "npm run test -w @yearend/game-engine",
+    "test:server": "npm run test -w @yearend/game-server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:server": "npm run dev -w @yearend/game-server",
+    "dev:web": "npm run start -w @yearend/web",
+    "build:web": "npm run build -w @yearend/web",
+    "build:server": "npm run build -w @yearend/game-server"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

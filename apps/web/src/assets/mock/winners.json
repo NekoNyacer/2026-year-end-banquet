@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "publishedAt": "2027-01-15T20:14:00+08:00",
+  "updatedBy": "demo",
+  "batches": [
+    {
+      "batchId": "demo-1",
+      "title": "第 1 輪（範例）",
+      "publishedAt": "2027-01-15T19:05:00+08:00",
+      "rows": [
+        { "prize": "普獎", "name": "範例姓名 F", "empId": "000006" },
+        { "prize": "普獎", "name": "範例姓名 G", "empId": "000107" }
+      ]
+    },
+    {
+      "batchId": "demo-2",
+      "title": "第 2 輪（範例）",
+      "publishedAt": "2027-01-15T20:14:00+08:00",
+      "rows": [
+        { "prize": "頭獎", "name": "範例姓名 A", "empId": "000001" },
+        { "prize": "二獎", "name": "範例姓名 B", "empId": "000012" },
+        { "prize": "二獎", "name": "範例姓名 C", "empId": "000123" },
+        { "prize": "三獎", "name": "範例姓名 D", "empId": "001234" },
+        { "prize": "三獎", "name": "範例姓名 E", "empId": "012345" }
+      ]
+    }
+  ]
+}

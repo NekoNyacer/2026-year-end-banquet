@@ -1,0 +1,39 @@
+# E2E 測試環境（由 run-docker.mjs 呼叫：cd e2e && npm run test:docker）
+# - game-server：與正式部署相同的映像，資料只存在容器內，測完即丟
+# - e2e：Playwright（Android Chrome、iPhone WebKit 兩種手機），與 game-server 共用網路，
+#        所以瀏覽器裡的 localhost:8787 就是後端、localhost:4200 是 serve.mjs 提供的前端
+# 前端需先以 e2e 設定建置：apps/web/dist/e2e/browser
+name: yearend-e2e
+
+services:
+  game-server:
+    build:
+      context: ..
+      dockerfile: apps/game-server/Dockerfile
+    environment:
+      ALLOWED_ORIGINS: http://localhost:4200
+      # 測試專用，不是正式密碼
+      ADMIN_TOKEN: e2e-local-admin-token-0123456789abcdef
+      LOG_LEVEL: warn
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  e2e:
+    build: .
+    network_mode: service:game-server
+    depends_on:
+      game-server:
+        condition: service_healthy
+    environment:
+      ADMIN_TOKEN: e2e-local-admin-token-0123456789abcdef
+      SITE_DIR: /site
+    # Chromium 需要較大的共享記憶體
+    ipc: host
+    volumes:
+      - ../apps/web/dist/e2e/browser:/site:ro
+      - ./playwright-report:/e2e/playwright-report
+      - ./test-results:/e2e/test-results
+    command: ["sh", "-c", "npx playwright test ${PW_ARGS:-}"]

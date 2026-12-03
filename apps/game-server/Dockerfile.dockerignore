@@ -1,0 +1,17 @@
+# 白名單：只送進建置 context 需要的檔案
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/shared/
+!packages/game-engine/
+!apps/game-server/
+!apps/web/package.json
+
+**/node_modules
+**/dist
+**/test
+**/data
+**/*.sqlite*
+**/.env
+**/.env.*

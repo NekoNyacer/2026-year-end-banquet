@@ -1,0 +1,59 @@
+# 家用電腦部署：game-server + Cloudflare 具名通道。
+# 在 deploy/ 目錄執行：docker compose up -d --build
+# 變數來自同目錄的 .env（由 .env.example 複製，不得提交）。
+# 固定專案名稱，資料磁碟區名稱才固定為 yearend_game-data（不受資料夾名稱影響）。
+name: yearend
+
+services:
+  game-server:
+    build:
+      context: ..
+      dockerfile: apps/game-server/Dockerfile
+    environment:
+      PORT: ${PORT}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      DB_PATH: ${DB_PATH}
+      STOP_TIMEOUT_MS: ${STOP_TIMEOUT_MS}
+      HEARTBEAT_MS: ${HEARTBEAT_MS}
+      MAX_PLAYERS: ${MAX_PLAYERS}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # 轉盤難度（選用；空值＝預設）
+      REEL_ITEM_MS: ${REEL_ITEM_MS:-}
+      REEL_WOBBLE: ${REEL_WOBBLE:-}
+      REEL_PERIOD_MS: ${REEL_PERIOD_MS:-}
+      STOP_LAG_TOLERANCE_MS: ${STOP_LAG_TOLERANCE_MS:-}
+    volumes:
+      # SQLite 放在 Docker 管理的磁碟區。不要改成 ./data 之類的主機資料夾：
+      # Windows／macOS 的 Docker Desktop 寫主機資料夾很慢，1,000 人壓測 draw 廣播 p95 從 0.12 秒變 0.9 秒。
+      # ⚠️ 不要執行 docker compose down -v（會刪除這個磁碟區＝刪除所有遊戲資料）。
+      - game-data:/app/data
+      # 備份輸出（tools/db.mjs）→ 主機的 deploy/backups/，可直接複製到別台機器
+      - ./backups:/app/backups
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
+    # 不對主機開放埠：只有同一 compose 網路內的 cloudflared 連得到。
+    # 本機除錯時可暫時取消註解（只綁 127.0.0.1）：
+    # ports:
+    #   - "127.0.0.1:8787:8787"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  cloudflared:
+    # 規格範例為 :latest；活動期間改為固定版本，避免重開機時拉到未測試的新版（升級前先演練）
+    image: cloudflare/cloudflared:2026.11.2
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      game-server:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  game-data:

@@ -1,0 +1,19 @@
+{
+  "name": "@yearend/firebase",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Firebase Hosting 與 Firestore 規則（獨立套件，不在 workspaces 內）。規則測試需要 Java 21+；沒有 Java 時用 npm run test:docker",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-yearend \"vitest run\"",
+    "test:docker": "docker build -f test.Dockerfile -t yearend-rules-test . && docker run --rm yearend-rules-test",
+    "deploy:hosting": "firebase deploy --only hosting",
+    "deploy:rules": "firebase deploy --only firestore:rules"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.37.0",
+    "vitest": "^5.1.2"
+  }
+}
