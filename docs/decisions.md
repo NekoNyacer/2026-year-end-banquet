@@ -95,13 +95,13 @@ pos(t) = [ t + (w·P / 2π) · ( sin(2πt/P + φ) − sin φ ) ] / itemMs
 - **後台**：以「能否讀 audit」判斷是否為授權管理者。發布＝單一交易（寫 draft、更新 current、寫 audit）。批次內的 `publishedAt` 存 ISO 字串（Firestore 不允許在陣列中使用 serverTimestamp），文件層級的 `publishedAt` 用 serverTimestamp。匯出 CSV 員工編號維持純文字（Excel 直接開會去掉前導零，介面上有提示改用「從文字/CSV」匯入）。
 - **拍照**：預覽鏡像、輸出不鏡像；相片長邊限制 2400 px、輸出 1080×1440 JPEG 0.9。儲存順序：Web Share（含檔案）→ `<a download>` → 顯示圖片提示長按儲存。
 - **相框（D12）**：`frames.json` 可列多個相框，`src` 可為 PNG 或 SVG；載入時一律先畫成輸出尺寸的離屏 canvas（`core/frame-image.ts`），拖曳預覽與輸出都用這張圖，所以 SVG 只解析一次。相機畫面左右滑動預覽、編輯畫面滑「相框列」（一指拖曳是移動相片，不能同時換相框）可循環切換，列上也有 ‹ › 按鈕；只有一個相框時不顯示切換列。限制：所有相框要與第一個相框同輸出尺寸（版面固定 3:4），尺寸不同的會被略過；載不到的相框會自動從清單移除。SVG 若只有 `viewBox`（Illustrator 勾「Responsive」），載入時會補上 `width`／`height`（`withSvgSize`）。Illustrator 匯出建議：畫板 1080×1440 px、文字轉外框、圖片選 Embed、少用濾鏡特效。
-- **效能預算**：initial raw 警告 700 kB、錯誤 1 MB；實測首頁 initial 約 659 kB raw／**156 kB 傳輸**，加上大門插圖約 250 kB，低於規格 1 MB。Firebase 只在 `/winners`、`/staff` 動態載入；QR Code 只在 `/display` 載入。
+- **效能預算**：initial raw 警告 700 kB、錯誤 1 MB；實測首頁 initial 約 659 kB raw／**156 kB 傳輸**（大門改版前的量測；改版後大門只用 logo、雲與小羊，合計約 30 kB，已不含整張大門圖），低於規格 1 MB。Firebase 只在 `/winners`、`/staff` 動態載入；QR Code 只在 `/display` 載入。
 - **Service Worker**：預快取 app shell 與 `assets/img`（大螢幕背景 `key-visual.jpg` 除外，避免每支手機都下載 300 KB）；`assets/content` 採 freshness（4 秒逾時用快取）。部署凍結日（2027-01-12）起不再提示新版本。
 
 ## 6. 素材
 
 - Figma 免費方案的 MCP 呼叫額度用完（升級需付費，依零預算規則不升級）。插圖由 Figma Assets 框架的 **1x 匯出**裁切去背（`design/extract_assets.py`），在高解析螢幕上略模糊。**請在 Figma 桌面版把對應圖層 Export PNG @3x，以相同檔名覆蓋 `apps/web/src/assets/img/`**（清單見 README）。
-- 大門頁使用整張 Figma 匯出圖，「進入樂園」招牌位置疊一個透明連結。
+- 大門頁（2026-12-03 重新設計）不再用整張 Figma 匯出圖：上方天空藍底放 `logo-sign.png`、活動日期與兩朵雲、探頭的小羊，下方是一張 DaisyUI 登入卡片（真的輸入框與按鈕）。整頁是可捲動的 `ion-content`，鍵盤跳出或橫放時可以捲動，上下留安全區。原本的整張圖 `gate.png` 已刪除，需要時可從 git 歷史取回。
 - 大螢幕背景取自主辦方提供的 SVG（`design/source/background.svg`）內嵌的主視覺點陣圖。
 - 菜單頁的 Figma 畫面未取得，版面比照節目表。
 - 相框為 `scripts/make-placeholder-frame.ts` 產生的 PLACEHOLDER，待主辦方提供吉祥物獨立圖層。

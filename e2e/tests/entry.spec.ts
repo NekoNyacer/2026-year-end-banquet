@@ -6,8 +6,9 @@ test.describe('首頁入口', () => {
     page.on('pageerror', (e) => errors.push(e.message));
 
     await page.goto('/');
-    await expect(page.getByRole('img', { name: /夢想嘉年華園區大門/ })).toBeVisible();
-    await page.getByRole('link', { name: '進入樂園' }).click();
+    await expect(page.getByRole('img', { name: /夢想嘉年華/ })).toBeVisible();
+    await page.getByPlaceholder('請輸入員工編號').fill('000001');
+    await page.getByRole('button', { name: '進入樂園' }).click();
     await expect(page).toHaveURL(/\/map$/);
 
     const facilities = page.getByRole('navigation', { name: '園區設施' });
@@ -35,6 +36,6 @@ test.describe('首頁入口', () => {
   test('不存在的網址回到大門', async ({ page }) => {
     await page.goto('/no-such-page');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('link', { name: '進入樂園' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '進入樂園' })).toBeVisible();
   });
 });
