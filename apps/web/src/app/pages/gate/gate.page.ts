@@ -27,19 +27,13 @@ import { Identity } from '../../core/identity';
           <img class="gate-art" src="assets/img/gate-bg.png" alt="" width="1206" height="2622" />
           <img class="deco deco-balloon-a" src="assets/img/balloon.png" alt="" width="105" height="144" />
           <img class="deco deco-balloon-b" src="assets/img/balloon.png" alt="" width="105" height="144" />
+          <img class="gate-logo" src="assets/img/logo-sign.png" alt="Dream Carnival 夢想嘉年華" width="333" height="97" />
         </div>
 
         <section class="gate-sky">
           <img class="ride ride-wheel" src="assets/img/ferris-wheel.png" alt="" width="136" height="117" />
           <img class="ride ride-carousel" src="assets/img/carousel.png" alt="" width="138" height="137" />
-          <div class="gate-title">
-            <img class="gate-logo" src="assets/img/logo-sign.png" alt="Dream Carnival 夢想嘉年華" width="333" height="97" />
-            <p class="gate-date bg-neutral text-neutral-content">
-              @for (line of dateLines; track line) {
-                <span>{{ line }}</span>
-              }
-            </p>
-          </div>
+
         </section>
 
         <div class="gate-ground">
@@ -170,13 +164,21 @@ import { Identity } from '../../core/identity';
       z-index: 1;
       display: flex;
       flex-direction: column;
-      align-items: center;
       gap: 8px;
       margin-top: -10px;
     }
+    /* 招牌壓在圓形徽章下方的布幔上。位置用屋頂高度的百分比（屋頂高度跟著欄寬等比縮放），
+       寬度用欄寬百分比，所以各種手機寬度看起來都在同一個地方；
+       圖檔只有 333px 寬（1x），放大會糊，所以寬螢幕時停在原尺寸 */
     .gate-logo {
-      width: min(250px, 64cqw);
+      position: absolute;
+      z-index: 1;
+      top: 71%;
+      left: 50%;
+      width: min(86%, 333px);
       height: auto;
+      transform: translateX(-50%);
+      pointer-events: none;
     }
     .gate-date {
       padding: 4px 14px;
