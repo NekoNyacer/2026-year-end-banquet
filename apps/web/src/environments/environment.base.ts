@@ -13,6 +13,7 @@ export const baseEnvironment: Environment = {
   event: {
     title: '夢想嘉年華',
     subtitle: '2027.01.15（五）旺年會 · 北中南三地連線',
+    org: '國泰世華銀行資訊板塊',
     date: '2027-01-15',
     closeDate: '2027-01-22',
     freezeDate: '2027-01-12',

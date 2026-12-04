@@ -17,6 +17,8 @@ export interface Environment {
   event: {
     title: string;
     subtitle: string;
+    /** 主辦單位（大門門票票根上的抬頭） */
+    org: string;
     /** 活動日（YYYY-MM-DD，台灣時間） */
     date: string;
     /** 保留期結束日 */
