@@ -27,7 +27,63 @@ export interface MenuDoc {
   dishes: Dish[];
 }
 
-export type ContentName = 'schedule' | 'menu' | 'winners' | 'bingo' | 'roster';
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 宴會廳的一桌。t 是桌號（字串，可放「素」這類非數字標記），d 對應 depts 的 key */
+export interface HallTable {
+  t: string;
+  x: number;
+  y: number;
+  d?: string;
+  /** 不屬於任何部門時的底色；都沒有則畫白色 */
+  color?: string;
+}
+
+export interface HallDept {
+  key: string;
+  name: string;
+  color: string;
+  /** 部門名稱標籤的位置 */
+  x: number;
+  y: number;
+}
+
+export interface FoyerStation {
+  name: string;
+  x: number;
+  y: number;
+  color: string;
+  desc?: string;
+}
+
+/** 場地圖（assets/content/venue.json）：宴會廳桌位（座標系 hall.width × hall.height）與 6F 場外攤位（座標系 450 × 620） */
+export interface VenueDoc {
+  updatedAt?: string;
+  note?: string;
+  hall: {
+    name: string;
+    width: number;
+    height: number;
+    screens: Rect[];
+    stage: Rect & { label: string };
+    headTables: { x: number; y: number; label: string }[];
+    /** 底邊出入口的 x 座標 */
+    exits: number[];
+    depts: HallDept[];
+    tables: HallTable[];
+  };
+  foyer: {
+    name: string;
+    stations: FoyerStation[];
+  };
+}
+
+export type ContentName = 'schedule' | 'menu' | 'winners' | 'bingo' | 'roster' | 'venue';
 
 /**
  * 讀取 assets/content 下的 JSON。
