@@ -33,6 +33,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "*",
+                "input": ".angular/photo-runtime",
+                "output": "assets/face-detection"
               }
             ],
             "styles": [
@@ -73,6 +78,11 @@
             },
             "e2e": {
               "outputPath": "dist/e2e",
+              "optimization": {
+                "scripts": true,
+                "styles": true,
+                "fonts": false
+              },
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",

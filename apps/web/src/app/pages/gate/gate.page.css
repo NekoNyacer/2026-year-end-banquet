@@ -1,0 +1,577 @@
+:host {
+  --gate-sky: #2991d2; /* 與 gate-bg.png 的天空同色 */
+  --gate-ground: #f3daba; /* 與 gate-bg.png 的地面同色 */
+}
+
+/* 手機：頁面被下拉或回彈時露出的底色對得上；寬螢幕：大門是一欄手機寬度，兩側用深藍收邊 */
+ion-content {
+  --background: linear-gradient(var(--gate-sky) 0 60%, var(--gate-ground) 60% 100%);
+}
+@media (min-width: 520px) {
+  ion-content {
+    --background: var(--color-neutral);
+  }
+}
+
+/* 尺寸用 cqw（相對這一欄的寬度）而不是 vw，桌面把這一欄縮小時才不會互相擠壓 */
+.gate {
+  /* 門票上方保留的高度：完整露出屋頂的 GT 圓形徽章；下方留邊 */
+  --top: calc(env(safe-area-inset-top, 0px) + 66cqw);
+  --bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  position: relative;
+  container-type: inline-size;
+  min-height: 100%;
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--gate-sky);
+}
+/* 桌面／平板：這一欄的寬度跟著視窗高度縮放 */
+@media (min-width: 520px) {
+  .gate {
+    width: clamp(340px, 46vh, 450px);
+  }
+}
+
+/* ---------- 背景 ---------- */
+.gate-scene {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  /* 進場時朝屋頂的徽章放大 */
+  transform-origin: 50% 48cqw;
+}
+.gate-art {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.gate-roof {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1206 / 1176;
+  overflow: hidden;
+}
+.gate-roof .gate-art {
+  top: 0;
+}
+.gate-ground {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1206 / 990;
+  overflow: hidden;
+  background: var(--gate-ground);
+}
+.gate-ground .gate-art {
+  bottom: 0;
+}
+.deco {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+}
+.deco-balloon-a {
+  top: calc(env(safe-area-inset-top, 0px) + 5%);
+  right: 5%;
+  width: 16%;
+  animation: float-a 5.5s ease-in-out infinite;
+}
+.deco-balloon-b {
+  top: 29%;
+  left: 3.5%;
+  width: 9%;
+  animation: float-b 6.8s ease-in-out infinite;
+}
+@keyframes float-a {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes float-b {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* 設施站在地平線上，留在門票上方兩側清楚可見 */
+.ride {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100cqw * 990 / 1206 - 2px);
+  height: auto;
+  pointer-events: none;
+}
+.ride-wheel {
+  left: 3%;
+  width: min(25cqw, 104px);
+}
+.ride-carousel {
+  right: 2.5%;
+  width: min(23cqw, 96px);
+}
+
+/* ---------- 前景舞台 ---------- */
+.gate-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(14px, 3.2vh, 28px);
+  padding: var(--top) 18px var(--bottom);
+}
+
+/* ---------- 活動主視覺招牌 ---------- */
+.gate-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  transition: opacity 0.45s ease, transform 0.55s ease;
+}
+.gate-logo {
+  width: min(68cqw, 258px);
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgb(20 48 82 / 0.28));
+}
+.gate-subtitle {
+  margin: 0;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgb(37 53 87 / 0.74);
+  border: 1px solid rgb(255 209 102 / 0.45);
+  color: #fffaf0;
+  font-size: clamp(11.5px, 3.2cqw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  backdrop-filter: blur(4px);
+}
+
+/* ---------- 入場門票（高對比奶油白票券） ---------- */
+.ticket {
+  --notch: 10px;
+  --paper: #fffdf8;
+  --paper-edge: #f5b75d;
+  --navy: #253557;
+  --red: #dd403b;
+  --gold: #f5b75d;
+  --gold-bright: #ffd166;
+
+  position: relative;
+  width: 100%;
+  max-width: 356px;
+  display: flex;
+  flex-direction: column;
+  filter: drop-shadow(0 10px 22px rgb(37 53 87 / 0.28));
+}
+
+/* 票頭：深藍底＋金字，底部兩側做半圓撕線缺口 */
+.ticket-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px 10px;
+  border-radius: 16px 16px 0 0;
+  color: #ffffff;
+  background:
+    radial-gradient(circle var(--notch) at 0 100%, transparent 98%, #253557 100%) bottom left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, transparent 98%, #253557 100%) bottom right / 51% 100% no-repeat;
+}
+.ticket-head::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(90deg, #dd403b, #ffd166 50%, #dd403b);
+}
+.ticket-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.ticket-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-bright);
+}
+.ticket-title {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.ticket-date {
+  font-size: 13.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+}
+
+/* 撕線分隔虛線（疊在票頭與票身交界處） */
+.ticket-perf {
+  position: relative;
+  z-index: 2;
+  height: 0;
+  margin-inline: 14px;
+  border-top: 2px dashed rgb(245 183 93 / 0.78);
+}
+
+/* 票身：奶油白高對比卡片，頂部兩側對應半圓撕線缺口 */
+.ticket-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 16px 12px;
+  border-radius: 0 0 16px 16px;
+  color: var(--navy);
+  background:
+    radial-gradient(circle var(--notch) at 0 0, transparent 98%, var(--paper) 100%) top left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 0, transparent 98%, var(--paper) 100%) top right / 51% 100% no-repeat;
+}
+
+.ticket-org {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #6f7486;
+}
+.ticket-org span {
+  color: var(--gold);
+  font-size: 10.5px;
+}
+
+/* 輸入欄位區 */
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.field-label {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--navy);
+  letter-spacing: 0.04em;
+}
+.field-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 2px solid #e4d2b5;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field-box:focus-within {
+  border-color: #3a9ed7;
+  box-shadow: 0 0 0 3px rgb(58 158 215 / 0.2);
+}
+.field-box.is-error {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgb(221 64 59 / 0.16);
+}
+.field-prefix {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #fff3e1;
+  color: #8c5a18;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.field-input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--navy);
+  font-size: 19px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  outline: none;
+  transition: color 0.25s, text-shadow 0.25s;
+}
+.field-input::placeholder {
+  color: #9ba1b0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.field-clear {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f1ebe0;
+  color: #6f7486;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.field-clear:hover {
+  background: #e5dac6;
+  color: var(--navy);
+}
+
+/* 錯誤或成功訊息（平時不佔位） */
+.ticket-msg {
+  margin: -2px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.ticket-msg.is-error {
+  color: #c62f2b;
+}
+.ticket-msg.is-ok {
+  color: #2e7d4f;
+}
+
+/* 驗票入場主要按鈕 */
+.ticket-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ffffff;
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #e74c47 0%, #dd403b 100%);
+  box-shadow: 0 4px 0 #ab2b27, 0 8px 16px rgb(221 64 59 / 0.28);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.2s, background 0.25s;
+}
+.ticket-btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+.ticket-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #ab2b27, 0 4px 8px rgb(221 64 59 / 0.22);
+}
+.ticket-btn:disabled {
+  cursor: default;
+}
+.ticket-btn:focus-visible {
+  outline: 3px solid #3a9ed7;
+  outline-offset: 3px;
+}
+.btn-arrow {
+  width: 18px;
+  height: 18px;
+}
+
+/* 驗票中按鈕轉為發光嘉年華金 */
+.is-scan .ticket-btn:disabled {
+  color: var(--navy);
+  background: linear-gradient(180deg, #ffe394 0%, #f5b75d 100%);
+  box-shadow: 0 0 0 2px #fff3d6, 0 0 20px 4px rgb(255 209 102 / 0.75);
+}
+
+/* 底部裝飾條碼紋 */
+.ticket-barcode {
+  height: 9px;
+  margin-top: 2px;
+  border-radius: 3px;
+  opacity: 0.22;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--navy) 0 2px,
+    transparent 2px 5px,
+    var(--navy) 5px 8px,
+    transparent 8px 10px,
+    var(--navy) 10px 11px,
+    transparent 11px 15px
+  );
+}
+
+/* 輸入錯誤：票券左右輕晃 */
+.ticket.is-error {
+  animation: shake 0.4s ease-in-out;
+}
+@keyframes shake {
+  20%, 60% { translate: -6px 0; }
+  40%, 80% { translate: 6px 0; }
+}
+
+/* ---------- 驗票：掃描光由上往下掃過票券 → 整張票發光 → 蓋上「已入場」章 ---------- */
+.scan-line {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: 0;
+  height: 4px;
+  border-radius: 4px;
+  z-index: 4;
+  background: #fffbe8;
+  box-shadow:
+    0 0 8px 3px #ffe9a8,
+    0 0 26px 10px rgb(255 214 102 / 0.8),
+    0 -36px 44px 6px rgb(255 236 170 / 0.35);
+  opacity: 0;
+  pointer-events: none;
+}
+.is-scan .scan-line {
+  animation: scan 0.85s cubic-bezier(0.45, 0, 0.4, 1) forwards;
+}
+@keyframes scan {
+  0% { top: 0; opacity: 0; }
+  10% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+.is-scan .ticket {
+  animation: glow 1.5s ease-out forwards;
+}
+@keyframes glow {
+  0%, 45% {
+    filter: drop-shadow(0 12px 24px rgb(37 53 87 / 0.28));
+  }
+  65% {
+    filter: drop-shadow(0 0 18px #ffe08f) drop-shadow(0 0 38px rgb(255 209 102 / 0.88)) brightness(1.06);
+  }
+  100% {
+    filter: drop-shadow(0 0 12px #ffe08f) drop-shadow(0 0 24px rgb(255 209 102 / 0.65)) brightness(1.02);
+  }
+}
+.is-scan .field-box {
+  border-color: var(--gold);
+  background: #fffdf2;
+}
+.is-scan .field-input {
+  color: #8c5a18;
+}
+
+.stamp {
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 86px;
+  aspect-ratio: 1;
+  border: 3.5px double #dd403b;
+  border-radius: 50%;
+  color: #dd403b;
+  background: rgb(221 64 59 / 0.08);
+  rotate: -14deg;
+  line-height: 1;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.stamp b {
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  align-self: end;
+}
+.stamp small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  align-self: start;
+  margin-top: 3px;
+}
+.is-scan .stamp {
+  animation: stamp 0.35s 0.8s cubic-bezier(0.3, 1.6, 0.6, 1) forwards;
+}
+@keyframes stamp {
+  from { opacity: 0; scale: 2.2; }
+  to { opacity: 0.92; scale: 1; }
+}
+
+/* ---------- 入場：票券飛進大門、招牌淡出、園區朝徽章放大、金色閃光轉場到首頁 ---------- */
+.is-enter .gate-hero {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.92);
+}
+.is-enter .gate-scene {
+  animation: zoom-in 0.95s cubic-bezier(0.6, 0, 0.8, 0.4) forwards;
+}
+@keyframes zoom-in {
+  to { transform: scale(2.6); }
+}
+.is-enter .ticket {
+  animation: fly-in 0.7s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+@keyframes fly-in {
+  from {
+    transform: none;
+    opacity: 1;
+    filter: drop-shadow(0 0 12px #ffe08f) brightness(1.02);
+  }
+  to {
+    transform: translateY(-65%) scale(0.18);
+    opacity: 0;
+    filter: drop-shadow(0 0 12px #ffe08f) brightness(1.5);
+  }
+}
+.gate-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: radial-gradient(circle at 50% 48cqw, #fffdf5 0, #fff3e1 45%, #ffe7b0 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.is-enter .gate-flash {
+  animation: flash 0.95s ease-in forwards;
+}
+@keyframes flash {
+  0%, 45% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deco-balloon-a,
+  .deco-balloon-b,
+  .is-scan .scan-line,
+  .is-enter .gate-scene,
+  .is-enter .ticket,
+  .ticket.is-error {
+    animation: none;
+  }
+  .is-scan .stamp {
+    animation-delay: 0s;
+    animation-duration: 0.01s;
+  }
+}

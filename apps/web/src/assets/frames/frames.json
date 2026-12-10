@@ -1,16 +1,45 @@
 {
   "frames": [
     {
-      "id": "yangji-1",
-      "name": "羊吉祥物（PLACEHOLDER）",
-      "src": "assets/frames/yangji-1.png",
+      "id": "carnival-1",
+      "name": "璀璨劇院",
+      "src": "assets/frames/carnival-1.png",
       "output": { "w": 1080, "h": 1440 }
     },
     {
-      "id": "yangji-2",
-      "name": "向量相框（PLACEHOLDER）",
-      "src": "assets/frames/yangji-2.svg",
+      "id": "carnival-2",
+      "name": "星空熱氣球",
+      "src": "assets/frames/carnival-2.png",
       "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "carnival-3",
+      "name": "歡樂嘉年華",
+      "src": "assets/frames/carnival-3.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "carnival-4",
+      "name": "夢幻雲朵樂園",
+      "src": "assets/frames/carnival-4.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "carnival-5",
+      "name": "星光遊樂園",
+      "src": "assets/frames/carnival-5.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "carnival-custom",
+      "name": "小羊自由佈置（可拖曳插圖）",
+      "src": "assets/frames/carnival-custom.png",
+      "output": { "w": 1080, "h": 1440 },
+      "stickers": [
+        { "name": "小羊", "src": "assets/frames/sticker-sheep.png", "x": 0.03, "y": 0.65, "w": 0.29 },
+        { "name": "熱氣球", "src": "assets/frames/sticker-balloon.png", "x": 0.77, "y": 0.10, "w": 0.20 },
+        { "name": "星星雲朵", "src": "assets/frames/sticker-cloud.png", "x": 0.68, "y": 0.83, "w": 0.29 }
+      ]
     }
   ]
 }

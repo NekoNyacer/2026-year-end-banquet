@@ -19,13 +19,13 @@ import { IonRouterLinkWithHref } from '@ionic/angular';
         } -->
         <div>
           @if (kicker()) {
-            <p class="text-sm font-bold text-gold-bright">{{ kicker() }}</p>
+            <p class="text-xs leading-tight font-bold text-gold-bright tracking-wide">{{ kicker() }}</p>
           }
-          <h1 class="text-[30px] leading-tight font-black tracking-wider">{{ title() }}</h1>
+          <h1 class="text-2xl leading-tight font-black tracking-wider">{{ title() }}</h1>
         </div>
       </div>
       @if (art()) {
-        <img class="w-24 h-[84px] object-contain shrink-0" [src]="art()" alt="" width="96" height="84" />
+        <img class="w-16 h-14 object-contain shrink-0" [src]="art()" alt="" width="64" height="56" />
       }
     </header>
   `,
@@ -34,8 +34,8 @@ import { IonRouterLinkWithHref } from '@ionic/angular';
       display: block;
     }
     .ph {
-      min-height: 104px;
-      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 12px 20px;
+      min-height: 68px;
+      padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px 20px;
     }
   `,
 })

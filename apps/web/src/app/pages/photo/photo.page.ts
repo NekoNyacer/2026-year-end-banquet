@@ -3,7 +3,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRen
 import { RouterLink } from '@angular/router';
 import { IonContent, IonRouterLinkWithHref } from '@ionic/angular';
 import { environment } from '../../../environments/environment';
-import { rasterizeFrame } from '../../core/frame-image';
+import { loadPhotoImage, rasterizeFrame } from '../../core/frame-image';
+import { PhotoFaceDetector, type PhotoFace } from '../../core/photo-faces';
+import { PhotoFrameClearance } from '../../core/photo-frame-clearance';
+import { SheepHoodRenderer } from '../../core/sheep-hood';
 import {
   SHARE_NOTICE,
   clampTransform,
@@ -21,13 +24,33 @@ interface FrameDef {
   name: string;
   src: string;
   output: { w: number; h: number };
+  stickers?: StickerDef[];
 }
 
+interface StickerDef {
+  name: string;
+  src: string;
+  x: number;
+  y: number;
+  w: number;
+}
+
+interface FrameArt {
+  frameId: string;
+  layer: HTMLCanvasElement;
+  clearance: PhotoFrameClearance;
+  stickers: Array<Omit<StickerDef, 'src'> & { image: HTMLImageElement; h: number }>;
+}
+
+type Point = { x: number; y: number };
 type Stage = 'camera' | 'edit';
 type Source = ImageBitmap | HTMLCanvasElement;
 
 const MAX_SOURCE_LONG = 2400;
 const JPEG_QUALITY = 0.9;
+const LIVE_HOOD_LONG_SIDE = 900;
+const LIVE_HOOD_INTERVAL = 125;
+const HOOD_SRC = 'assets/frames/sheep-hood-fill.png';
 
 /**
  * 吉祥物相框拍照（規格 §5.7、§5.8）：純前端 canvas 合成，全程不上傳。
@@ -38,169 +61,8 @@ const JPEG_QUALITY = 0.9;
   selector: 'app-photo-page',
   imports: [IonContent, RouterLink, IonRouterLinkWithHref, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <!-- 相框切換列：左右滑動、或點兩側箭頭；只有一個相框時不顯示 -->
-    <ng-template #switcher>
-      @if (frames().length > 1) {
-        <div
-          class="flex touch-pan-y items-center justify-between gap-2 select-none"
-          (pointerdown)="swipeStart($event)"
-          (pointerup)="swipeEnd($event)"
-          (pointercancel)="swipeCancel()"
-        >
-          <button type="button" class="btn btn-circle btn-ghost text-3xl" [class.text-white]="stage() === 'camera'" aria-label="上一個相框" (click)="stepFrame(-1)">‹</button>
-          <div class="flex min-w-0 flex-col items-center gap-1 text-center" aria-live="polite">
-            <span class="truncate text-sm font-bold">{{ frame()?.name }}</span>
-            <span class="flex gap-1.5" aria-hidden="true">
-              @for (f of frames(); track f.id; let i = $index) {
-                <span class="size-2 rounded-full bg-current" [class.opacity-30]="i !== frameIndex()"></span>
-              }
-            </span>
-            <span class="text-xs opacity-70">左右滑動換相框（{{ frameIndex() + 1 }}／{{ frames().length }}）</span>
-          </div>
-          <button type="button" class="btn btn-circle btn-ghost text-3xl" [class.text-white]="stage() === 'camera'" aria-label="下一個相框" (click)="stepFrame(1)">›</button>
-        </div>
-      }
-    </ng-template>
-
-    <ion-content [scrollY]="stage() === 'edit'" [class.dark]="stage() === 'camera'">
-      <input #file type="file" accept="image/*" class="hidden" (change)="onFile($event)" />
-
-      @if (stage() === 'camera') {
-        <div class="flex min-h-full flex-col bg-[#1c1716] text-white">
-          <header class="flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3">
-            <a routerLink="/map" routerDirection="back" class="btn btn-ghost btn-sm px-1 text-base text-white">‹ 返回</a>
-            <span class="font-bold">設施 4・吉祥物拍照</span>
-          </header>
-
-          <div class="relative mx-auto w-full max-w-[520px] flex-1 px-3">
-            <div
-              class="relative mx-auto aspect-[3/4] max-h-[68vh] touch-pan-y overflow-hidden rounded-box bg-[#3c4a6b] select-none"
-              (pointerdown)="swipeStart($event)"
-              (pointerup)="swipeEnd($event)"
-              (pointercancel)="swipeCancel()"
-            >
-              <video #video class="absolute inset-0 h-full w-full object-cover" [class.-scale-x-100]="facing() === 'user'" playsinline muted autoplay></video>
-              <!-- 以相框 id 追蹤：換相框時舊圖移除、新圖重建，滑入動畫才會重播 -->
-              @for (f of shown(); track f.id) {
-                <img [src]="f.src" alt="" class="frame-in pointer-events-none absolute inset-0 h-full w-full" [style.--from]="slideFrom() + 'px'" />
-              }
-              @if (camError()) {
-                <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 p-6 text-center">
-                  <p class="text-lg font-bold">{{ camError() }}</p>
-                  <p class="text-sm opacity-80">可改用手機預設瀏覽器（Safari／Chrome）開啟，或從相簿選擇照片。</p>
-                  <button type="button" class="btn btn-primary" (click)="file.click()">從相簿選擇</button>
-                </div>
-              } @else if (!camReady()) {
-                <p class="absolute top-4 right-4 left-4 rounded-full bg-black/55 px-4 py-2 text-center text-sm">允許相機權限即可拍照；無法開啟請點「相簿」</p>
-              }
-            </div>
-          </div>
-
-          <div class="mx-auto w-full max-w-[520px] px-6 pt-2">
-            <ng-container [ngTemplateOutlet]="switcher" />
-          </div>
-
-          <div class="grid grid-cols-3 items-center px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+24px)]">
-            <button type="button" class="flex flex-col items-center gap-1.5 justify-self-start text-sm" (click)="file.click()">
-              <span class="grid size-12 place-items-center rounded-xl border-2 border-white/80">
-                <svg viewBox="0 0 24 24" class="size-6 fill-none stroke-current stroke-2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-5 4 4 3-3 4 4" stroke-linejoin="round" /></svg>
-              </span>
-              相簿
-            </button>
-            <button type="button" class="size-20 justify-self-center rounded-full border-[5px] border-accent bg-white disabled:opacity-40" [disabled]="!camReady()" (click)="capture()" aria-label="拍照"></button>
-            <button type="button" class="flex flex-col items-center gap-1.5 justify-self-end text-sm disabled:opacity-40" [disabled]="!camReady() && !camError()" (click)="switchCamera()">
-              <span class="grid size-12 place-items-center rounded-xl border-2 border-white/80">
-                <svg viewBox="0 0 24 24" class="size-6 fill-none stroke-current stroke-2" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5M5 3v4h4M19 21v-4h-4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </span>
-              切換鏡頭
-            </button>
-          </div>
-        </div>
-      } @else {
-        <main class="mx-auto flex max-w-[520px] flex-col gap-3 px-5 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-8">
-          <button type="button" class="btn btn-ghost btn-sm self-start px-1 text-base" (click)="retake()">‹ 重拍</button>
-          <h1 class="text-center text-3xl font-black">拍好了！</h1>
-          <p class="text-center text-muted">拖曳、雙指縮放調整位置，確認後儲存到手機相簿</p>
-
-          <div class="relative mx-auto aspect-[3/4] w-full overflow-hidden rounded-box bg-[#3c4a6b] touch-none select-none">
-            <canvas
-              #editor
-              class="h-full w-full"
-              (pointerdown)="onPointerDown($event)"
-              (pointermove)="onPointerMove($event)"
-              (pointerup)="onPointerUp($event)"
-              (pointercancel)="onPointerUp($event)"
-              (wheel)="onWheel($event)"
-              aria-label="照片編輯區，可拖曳與縮放"
-            ></canvas>
-          </div>
-
-          <ng-container [ngTemplateOutlet]="switcher" />
-
-          <button type="button" class="btn btn-primary btn-lg w-full text-lg" [disabled]="saving()" (click)="save()">
-            @if (saving()) {
-              <span class="loading loading-spinner"></span>
-            }
-            儲存到手機
-          </button>
-          <button type="button" class="btn btn-outline btn-neutral btn-lg w-full bg-base-100 text-lg" (click)="retake()">重拍</button>
-          @if (shareEnabled) {
-            <button type="button" class="btn btn-lg w-full border-0 bg-base-300 text-lg" [disabled]="!saved()" (click)="shareNotice.set(true)">分享給主辦方</button>
-          } @else {
-            <button type="button" class="btn btn-lg w-full text-base" disabled>分享給主辦方（收件方式確認後開放）</button>
-          }
-          <p class="fine-print">照片只在你的手機上合成，不會自動上傳。</p>
-
-          @if (resultUrl()) {
-            <div class="card card-border card-line bg-base-100">
-              <div class="card-body items-center gap-2 p-4 text-center">
-                <p class="font-bold">如果沒有跳出儲存，請長按下方圖片選「儲存影像」</p>
-                <img [src]="resultUrl()" alt="合成後的照片" class="w-full rounded-lg" />
-              </div>
-            </div>
-          }
-        </main>
-      }
-    </ion-content>
-
-    @if (shareNotice()) {
-      <div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="share-title">
-        <div class="modal-box">
-          <h2 id="share-title" class="text-xl font-black">分享給主辦方之前</h2>
-          <ul class="mt-3 list-disc space-y-1 pl-5">
-            @for (line of notice; track line) {
-              <li>{{ line }}</li>
-            }
-          </ul>
-          <p class="mt-3 text-sm text-muted">將以新分頁開啟主辦方的收件頁面，本網站不接收、不儲存照片。</p>
-          <div class="modal-action">
-            <button type="button" class="btn btn-ghost" (click)="shareNotice.set(false)">取消</button>
-            <button type="button" class="btn btn-primary" (click)="openShare()">我了解，前往分享</button>
-          </div>
-        </div>
-      </div>
-    }
-  `,
-  styles: `
-    ion-content.dark {
-      --background: #1c1716;
-    }
-    .frame-in {
-      animation: frame-in 220ms ease-out;
-    }
-    @keyframes frame-in {
-      from {
-        opacity: 0;
-        transform: translateX(var(--from, 0));
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .frame-in {
-        animation: none;
-      }
-    }
-  `,
+  templateUrl: './photo.page.html',
+  styleUrl: './photo.page.css',
 })
 export class PhotoPage implements OnDestroy {
   protected readonly stage = signal<Stage>('camera');
@@ -224,17 +86,37 @@ export class PhotoPage implements OnDestroy {
   protected readonly shareNotice = signal(false);
   protected readonly shareEnabled = environment.features.photoShare && !!environment.photoShareUrl;
   protected readonly notice = SHARE_NOTICE;
+  protected readonly hoodEnabled = signal(true);
+  protected readonly faceStatus = signal<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+  protected readonly photoFaces = signal<PhotoFace[]>([]);
+  private readonly hood = signal<HTMLImageElement | null>(null);
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
+  private readonly liveHoods = viewChild<ElementRef<HTMLCanvasElement>>('liveHoods');
   private readonly editor = viewChild<ElementRef<HTMLCanvasElement>>('editor');
   private stream: MediaStream | null = null;
-  private source: Source | null = null;
-  /** 已轉成輸出尺寸的相框圖層（id → canvas）；載入完成才會出現 */
-  private readonly layers = signal<ReadonlyMap<string, HTMLCanvasElement>>(new Map());
-  private readonly frameLayer = computed(() => {
-    const f = this.frame();
-    return (f && this.layers().get(f.id)) ?? null;
+  private cameraRequest = 0;
+  private sourceRequest = 0;
+  private editRevision = 0;
+  private readonly source = signal<Source | null>(null);
+  private faceDetector?: Promise<PhotoFaceDetector>;
+  private hoodImage?: Promise<HTMLImageElement>;
+  private readonly hoodRenderer = new SheepHoodRenderer();
+  private readonly loadingFrames = signal(true);
+  private readonly art = signal<FrameArt | null>(null);
+  private readonly frameArt = computed(() => {
+    const art = this.art();
+    return art?.frameId === this.frame()?.id ? art : null;
   });
+  protected readonly framePending = computed(() => this.loadingFrames() || (!!this.frame() && !this.frameArt()));
+  private readonly stickerPositions = signal<ReadonlyMap<string, Point>>(new Map());
+  protected readonly placedStickers = computed(() => {
+    const art = this.frameArt();
+    if (!art) return [];
+    const positions = this.stickerPositions();
+    return art.stickers.map((sticker, i) => ({ ...sticker, ...positions.get(`${art.frameId}/${i}`) }));
+  });
+  private stickerDrag: { index: number; pointerId: number; start: Point; position: Point } | null = null;
   private swipeFrom: { id: number; x: number; y: number } | null = null;
   private readonly transform = signal<PhotoTransform>({ scale: 1, x: 0, y: 0 });
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -248,17 +130,43 @@ export class PhotoPage implements OnDestroy {
   constructor() {
     void this.loadFrames();
     afterNextRender(() => void this.startCamera());
-    // 編輯畫面：相片位置或相框改變就重畫
+    effect((onCleanup) => {
+      const frame = this.frame();
+      if (!frame) return;
+      let active = true;
+      onCleanup(() => { active = false; });
+      void this.loadArt(frame).then((art) => {
+        if (active) this.art.set(art);
+      }).catch(() => {
+        if (active) this.removeFrame(frame);
+      });
+    });
+    effect((onCleanup) => {
+      const canvas = this.editor()?.nativeElement;
+      if (!canvas) return;
+      const observer = new ResizeObserver(() => this.drawPreview(canvas));
+      observer.observe(canvas);
+      onCleanup(() => observer.disconnect());
+    });
     effect(() => {
-      this.transform();
-      this.frameLayer();
-      const c = this.editor();
-      if (c) untracked(() => this.drawPreview(c.nativeElement));
+      const canvas = this.editor()?.nativeElement;
+      if (canvas) this.drawPreview(canvas);
+    });
+    effect((onCleanup) => {
+      const enabled = this.hoodEnabled();
+      const live = this.stage() === 'camera';
+      const video = live && this.camReady() ? this.video()?.nativeElement : null;
+      const canvas = live ? this.liveHoods()?.nativeElement : null;
+      const photo = live ? null : this.source();
+      untracked(() => this.updateHoods(onCleanup, enabled, video, canvas, photo));
     });
   }
 
   ngOnDestroy(): void {
     this.stopCamera();
+    this.sourceRequest++;
+    this.releaseSource();
+    void this.faceDetector?.then((detector) => detector.close(), () => undefined);
     this.revokeResult();
   }
 
@@ -267,29 +175,36 @@ export class PhotoPage implements OnDestroy {
   private async loadFrames(): Promise<void> {
     try {
       const res = await fetch('assets/frames/frames.json', { cache: 'no-cache' });
+      if (!res.ok) return;
       const cfg = (await res.json()) as { frames: FrameDef[] };
       const first = cfg.frames[0];
       if (!first) return;
       // 預覽與編輯區的比例是固定的，只收和第一個相框同輸出尺寸的
       const list = cfg.frames.filter((f) => f.output.w === first.output.w && f.output.h === first.output.h);
       this.frames.set(list);
-      await Promise.all(list.map((f) => this.loadLayer(f)));
     } catch {
       /* 沒有相框也能拍照 */
+    } finally {
+      this.loadingFrames.set(false);
     }
   }
 
-  private async loadLayer(f: FrameDef): Promise<void> {
-    try {
-      const layer = await rasterizeFrame(f.src, f.output);
-      this.layers.update((m) => new Map(m).set(f.id, layer));
-    } catch {
-      // 載不到的相框直接拿掉，免得使用者以為套上了、輸出卻沒有
-      const keep = this.frame()?.id;
-      const rest = this.frames().filter((x) => x.id !== f.id);
-      this.frames.set(rest);
-      this.frameIndex.set(Math.max(0, rest.findIndex((x) => x.id === keep)));
-    }
+  private async loadArt(frame: FrameDef): Promise<FrameArt> {
+    const [layer, stickers] = await Promise.all([
+      rasterizeFrame(frame.src, frame.output),
+      Promise.all((frame.stickers ?? []).map(async ({ src, ...sticker }) => {
+        const image = await loadPhotoImage(src);
+        const h = sticker.w * frame.output.w / frame.output.h * image.naturalHeight / image.naturalWidth;
+        return { ...sticker, image, h };
+      })),
+    ]);
+    return { frameId: frame.id, layer, clearance: new PhotoFrameClearance(layer), stickers };
+  }
+
+  private removeFrame(frame: FrameDef): void {
+    const remaining = this.frames().filter((item) => item.id !== frame.id);
+    this.frameIndex.set(Math.min(this.frameIndex(), Math.max(remaining.length - 1, 0)));
+    this.frames.set(remaining);
   }
 
   /** 切換相框（+1 下一個、-1 上一個，循環） */
@@ -297,12 +212,9 @@ export class PhotoPage implements OnDestroy {
     const n = this.frames().length;
     if (n < 2) return;
     this.slideDir.set(step);
+    this.stopSticker();
     this.frameIndex.update((i) => wrapIndex(i + step, n));
-    if (this.stage() === 'edit') {
-      // 已儲存的圖是舊相框的，要重新儲存
-      this.saved.set(false);
-      this.revokeResult();
-    }
+    if (this.stage() === 'edit') this.invalidateResult();
   }
 
   protected swipeStart(ev: PointerEvent): void {
@@ -326,23 +238,29 @@ export class PhotoPage implements OnDestroy {
 
   private async startCamera(): Promise<void> {
     this.stopCamera();
-    this.camReady.set(false);
+    const request = this.cameraRequest;
     this.camError.set('');
     if (!navigator.mediaDevices?.getUserMedia) {
       this.camError.set('這個瀏覽器無法使用相機');
       return;
     }
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: this.facing(), width: { ideal: 1920 }, height: { ideal: 1440 } },
         audio: false,
       });
       const v = this.video()?.nativeElement;
-      if (!v) return;
-      v.srcObject = this.stream;
+      if (!v || request !== this.cameraRequest) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.stream = stream;
+      v.srcObject = stream;
       await v.play();
-      this.camReady.set(true);
+      if (request === this.cameraRequest) this.camReady.set(true);
     } catch (e) {
+      if (request !== this.cameraRequest) return;
+      this.stopCamera();
       const name = (e as DOMException).name;
       this.camError.set(
         name === 'NotAllowedError' ? '沒有取得相機權限' : name === 'NotFoundError' ? '找不到可用的相機' : '目前無法開啟相機',
@@ -351,8 +269,12 @@ export class PhotoPage implements OnDestroy {
   }
 
   private stopCamera(): void {
+    this.cameraRequest++;
+    this.camReady.set(false);
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    const video = this.video()?.nativeElement;
+    if (video) video.srcObject = null;
   }
 
   protected switchCamera(): void {
@@ -369,6 +291,7 @@ export class PhotoPage implements OnDestroy {
     c.width = size.w;
     c.height = size.h;
     c.getContext('2d')!.drawImage(v, 0, 0, size.w, size.h);
+    this.sourceRequest++;
     this.useSource(c);
   }
 
@@ -377,10 +300,15 @@ export class PhotoPage implements OnDestroy {
     const f = input.files?.[0];
     input.value = '';
     if (!f) return;
+    const request = ++this.sourceRequest;
     try {
       let bmp: Source = await createImageBitmap(f, { imageOrientation: 'from-image' });
+      if (request !== this.sourceRequest) {
+        bmp.close();
+        return;
+      }
       const size = limitLongSide({ w: bmp.width, h: bmp.height }, MAX_SOURCE_LONG);
-      if (size.w !== bmp.width) {
+      if (size.w !== bmp.width || size.h !== bmp.height) {
         const c = document.createElement('canvas');
         c.width = size.w;
         c.height = size.h;
@@ -390,24 +318,130 @@ export class PhotoPage implements OnDestroy {
       }
       this.useSource(bmp);
     } catch {
-      this.camError.set('無法讀取這張相片，請換一張試試');
+      if (request === this.sourceRequest) this.camError.set('無法讀取這張相片，請換一張試試');
     }
   }
 
   private useSource(src: Source): void {
-    if (this.source instanceof ImageBitmap) this.source.close();
-    this.source = src;
+    this.releaseSource();
+    this.source.set(src);
     this.stopCamera();
-    this.saved.set(false);
-    this.revokeResult();
+    this.invalidateResult();
+    this.photoFaces.set([]);
+    this.faceStatus.set(this.hoodEnabled() ? 'loading' : 'idle');
+    this.stickerPositions.set(new Map());
     this.transform.set(coverTransform({ w: src.width, h: src.height }, this.outSize()));
     this.stage.set('edit');
   }
 
+  private releaseSource(): void {
+    const previous = this.source();
+    if (previous instanceof ImageBitmap) previous.close();
+    this.source.set(null);
+  }
+
   protected retake(): void {
+    const request = ++this.sourceRequest;
     this.stage.set('camera');
-    this.revokeResult();
-    setTimeout(() => void this.startCamera());
+    this.releaseSource();
+    this.invalidateResult();
+    this.pointers.clear();
+    this.pinchDist = 0;
+    this.stopSticker();
+    this.stickerPositions.set(new Map());
+    setTimeout(() => {
+      if (request === this.sourceRequest) void this.startCamera();
+    });
+  }
+
+  /* ───────────── 小羊頭套 ───────────── */
+
+  protected toggleHood(): void {
+    this.hoodEnabled.update((enabled) => !enabled);
+    this.invalidateResult();
+  }
+
+  private updateHoods(
+    onCleanup: (cleanup: () => void) => void,
+    enabled: boolean,
+    video: HTMLVideoElement | null | undefined,
+    canvas: HTMLCanvasElement | null | undefined,
+    photo: Source | null,
+  ): void {
+    this.photoFaces.set([]);
+    if (!enabled || (!photo && (!video || !canvas))) {
+      this.faceStatus.set('idle');
+      return;
+    }
+
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clearLive = () => canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    onCleanup(() => {
+      active = false;
+      clearTimeout(timer);
+      clearLive();
+    });
+    this.faceStatus.set('loading');
+    this.faceDetector ??= PhotoFaceDetector.create().catch((error) => {
+      this.faceDetector = undefined;
+      throw error;
+    });
+    this.hoodImage ??= loadPhotoImage(HOOD_SRC).catch((error) => {
+      this.hoodImage = undefined;
+      throw error;
+    });
+    const unavailable = () => {
+      if (!active) return;
+      clearTimeout(timer);
+      clearLive();
+      this.faceStatus.set('unavailable');
+    };
+    void Promise.all([this.faceDetector, this.hoodImage]).then(([detector, hood]) => {
+      if (!active) return;
+      this.hood.set(hood);
+      if (photo) {
+        this.photoFaces.set(detector.detect(photo, { w: photo.width, h: photo.height }));
+      } else if (video && canvas) {
+        let lastVideoTime = -1;
+        const drawNext = () => {
+          const started = performance.now();
+          try {
+            if (video.readyState >= 2 && video.currentTime !== lastVideoTime && video.videoWidth) {
+              lastVideoTime = video.currentTime;
+              const size = { w: video.videoWidth, h: video.videoHeight };
+              this.drawLiveHoods(canvas, hood, detector.detect(video, size), size);
+            }
+          } catch {
+            unavailable();
+            return;
+          }
+          // Let camera controls and scrolling respond between slow inferences.
+          const idle = Math.max(50, LIVE_HOOD_INTERVAL - (performance.now() - started));
+          timer = setTimeout(drawNext, idle);
+        };
+        timer = setTimeout(drawNext, 0);
+      }
+      this.faceStatus.set('ready');
+    }).catch(unavailable);
+  }
+
+  private drawLiveHoods(canvas: HTMLCanvasElement, hood: HTMLImageElement, faces: PhotoFace[], video: Size): void {
+    const { w, h } = limitLongSide(this.outSize(), LIVE_HOOD_LONG_SIDE);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    const mirrored = this.facing() === 'user';
+    if (mirrored) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    this.hoodRenderer.draw(ctx, hood, faces, coverTransform(video, { w, h }), this.frameArt()?.clearance, mirrored);
+    ctx.restore();
   }
 
   /* ───────────── 編輯（拖曳、雙指縮放） ───────────── */
@@ -419,11 +453,17 @@ export class PhotoPage implements OnDestroy {
   }
 
   private apply(t: PhotoTransform): void {
-    if (!this.source) return;
-    this.transform.set(clampTransform(t, { w: this.source.width, h: this.source.height }, this.outSize()));
+    const source = this.source();
+    if (!source) return;
+    const next = clampTransform(t, { w: source.width, h: source.height }, this.outSize());
+    const current = this.transform();
+    if (current.x === next.x && current.y === next.y && current.scale === next.scale) return;
+    this.transform.set(next);
+    this.invalidateResult();
   }
 
   protected onPointerDown(ev: PointerEvent): void {
+    if (ev.button !== 0) return;
     (ev.target as HTMLElement).setPointerCapture(ev.pointerId);
     this.pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (this.pointers.size === 2) this.pinchDist = this.distance();
@@ -466,6 +506,64 @@ export class PhotoPage implements OnDestroy {
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 
+  protected startSticker(ev: PointerEvent, index: number): void {
+    const sticker = this.placedStickers()[index];
+    if (!sticker || this.stickerDrag || ev.button !== 0) return;
+    (ev.currentTarget as HTMLButtonElement).setPointerCapture(ev.pointerId);
+    this.stickerDrag = {
+      index,
+      pointerId: ev.pointerId,
+      start: { x: ev.clientX, y: ev.clientY },
+      position: { x: sticker.x, y: sticker.y },
+    };
+  }
+
+  protected dragSticker(ev: PointerEvent): void {
+    const drag = this.stickerDrag;
+    const rect = this.editor()?.nativeElement.getBoundingClientRect();
+    if (!drag || ev.pointerId !== drag.pointerId || !rect?.width || !rect.height) return;
+    this.moveSticker(drag.index, {
+      x: drag.position.x + (ev.clientX - drag.start.x) / rect.width,
+      y: drag.position.y + (ev.clientY - drag.start.y) / rect.height,
+    });
+  }
+
+  protected stopSticker(): void {
+    this.stickerDrag = null;
+  }
+
+  protected moveStickerWithKey(ev: KeyboardEvent, index: number): void {
+    const directions: Record<string, Point> = {
+      ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+    };
+    const move = directions[ev.key];
+    const sticker = this.placedStickers()[index];
+    if (!move || !sticker) return;
+    ev.preventDefault();
+    const step = ev.shiftKey ? 0.05 : 0.01;
+    this.moveSticker(index, { x: sticker.x + move.x * step, y: sticker.y + move.y * step });
+  }
+
+  private moveSticker(index: number, pos: Point): void {
+    const frame = this.frame();
+    const sticker = this.placedStickers()[index];
+    if (!frame || !sticker) return;
+    const x = Math.max(0, Math.min(1 - sticker.w, pos.x));
+    const y = Math.max(0, Math.min(1 - sticker.h, pos.y));
+    if (x === sticker.x && y === sticker.y) return;
+    this.stickerPositions.update((positions) => new Map(positions).set(`${frame.id}/${index}`, { x, y }));
+    this.invalidateResult();
+  }
+
+  protected resetStickers(): void {
+    const frame = this.frame();
+    if (!frame) return;
+    const prefix = `${frame.id}/`;
+    this.stickerPositions.update((positions) => new Map([...positions].filter(([key]) => !key.startsWith(prefix))));
+    this.invalidateResult();
+  }
+
   /* ───────────── 繪製與輸出 ───────────── */
 
   private compose(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -474,9 +572,17 @@ export class PhotoPage implements OnDestroy {
     const t = this.transform();
     ctx.fillStyle = '#3c4a6b';
     ctx.fillRect(0, 0, w, h);
-    if (this.source) ctx.drawImage(this.source, t.x * k, t.y * k, this.source.width * t.scale * k, this.source.height * t.scale * k);
-    const layer = this.frameLayer();
+    const source = this.source();
+    if (source) ctx.drawImage(source, t.x * k, t.y * k, source.width * t.scale * k, source.height * t.scale * k);
+    const hood = this.hood();
+    if (hood && this.hoodEnabled()) {
+      this.hoodRenderer.draw(ctx, hood, this.photoFaces(), { x: t.x * k, y: t.y * k, scale: t.scale * k }, this.frameArt()?.clearance);
+    }
+    const layer = this.frameArt()?.layer;
     if (layer) ctx.drawImage(layer, 0, 0, w, h);
+    for (const sticker of this.placedStickers()) {
+      ctx.drawImage(sticker.image, sticker.x * w, sticker.y * h, sticker.w * w, sticker.h * h);
+    }
   }
 
   private drawPreview(c: HTMLCanvasElement): void {
@@ -493,7 +599,8 @@ export class PhotoPage implements OnDestroy {
   }
 
   protected async save(): Promise<void> {
-    if (!this.source) return;
+    if (!this.source() || this.saving() || this.framePending() || this.faceStatus() === 'loading') return;
+    const revision = this.editRevision;
     this.saving.set(true);
     try {
       const out = this.outSize();
@@ -503,6 +610,7 @@ export class PhotoPage implements OnDestroy {
       this.compose(c.getContext('2d')!, out.w, out.h);
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', JPEG_QUALITY));
       if (!blob) throw new Error('toBlob failed');
+      if (revision !== this.editRevision) return;
       const name = `dream-carnival-${Date.now()}.jpg`;
       const file = new File([blob], name, { type: 'image/jpeg' });
       this.revokeResult();
@@ -511,12 +619,13 @@ export class PhotoPage implements OnDestroy {
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: '夢想嘉年華' });
-          this.saved.set(true);
+          if (revision === this.editRevision) this.saved.set(true);
           return;
         } catch (e) {
           if ((e as DOMException).name === 'AbortError') return;
         }
       }
+      if (revision !== this.editRevision) return;
       const a = document.createElement('a');
       a.href = this.resultUrl()!;
       a.download = name;
@@ -530,6 +639,12 @@ export class PhotoPage implements OnDestroy {
   protected openShare(): void {
     this.shareNotice.set(false);
     globalThis.open(environment.photoShareUrl, '_blank', 'noopener');
+  }
+
+  private invalidateResult(): void {
+    this.editRevision++;
+    this.saved.set(false);
+    this.revokeResult();
   }
 
   private revokeResult(): void {

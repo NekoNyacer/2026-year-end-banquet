@@ -15,16 +15,24 @@ export interface Dish {
   order: number;
   name: string;
   desc?: string;
-  /** 供應地區（台北／台中／高雄）。未填者只在未套用地區篩選時顯示 */
-  region?: string;
   /** 只顯示資料中有的標註（素食、過敏等），前端不自行推定 */
   tags?: string[];
 }
 
+export interface MenuRegion {
+  /** 地區識別碼（north／central／south） */
+  id: string;
+  /** 頁籤顯示名稱（北部／中部／南部） */
+  label: string;
+  /** 該地區專屬備註 */
+  note?: string;
+  dishes: Dish[];
+}
+
 export interface MenuDoc {
   updatedAt?: string;
-  note: string;
-  dishes: Dish[];
+  note?: string;
+  regions: MenuRegion[];
 }
 
 export interface Rect {

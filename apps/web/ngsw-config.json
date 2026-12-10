@@ -14,7 +14,15 @@
       "installMode": "prefetch",
       "updateMode": "prefetch",
       "resources": {
-        "files": ["/assets/img/**", "!/assets/img/key-visual.jpg", "/assets/frames/**"]
+        "files": ["/assets/img/**", "!/assets/img/key-visual.jpg"]
+      }
+    },
+    {
+      "name": "photo",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/assets/frames/**", "/assets/face-detection/**"]
       }
     },
     {

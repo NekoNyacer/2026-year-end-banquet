@@ -1,0 +1,177 @@
+<ion-content [fullscreen]="true" [scrollY]="phase() === 'idle'">
+  <main
+    class="gate"
+    [class.is-scan]="phase() !== 'idle'"
+    [class.is-enter]="phase() === 'enter'"
+  >
+    <div class="gate-scene" aria-hidden="true">
+      <div class="gate-ground">
+        <img
+          class="gate-art"
+          src="assets/img/gate-bg.png"
+          alt=""
+          width="1206"
+          height="2622"
+        />
+      </div>
+      <img
+        class="ride ride-wheel"
+        src="assets/img/ferris-wheel.png"
+        alt=""
+        width="136"
+        height="117"
+      />
+      <img
+        class="ride ride-carousel"
+        src="assets/img/carousel.png"
+        alt=""
+        width="138"
+        height="137"
+      />
+      <div class="gate-roof">
+        <img
+          class="gate-art"
+          src="assets/img/gate-bg.png"
+          alt=""
+          width="1206"
+          height="2622"
+        />
+        <img
+          class="deco deco-balloon-a"
+          src="assets/img/balloon.png"
+          alt=""
+          width="105"
+          height="144"
+        />
+        <img
+          class="deco deco-balloon-b"
+          src="assets/img/balloon.png"
+          alt=""
+          width="105"
+          height="144"
+        />
+      </div>
+    </div>
+
+    <div class="gate-stage">
+      <header class="gate-hero">
+        <img
+          class="gate-logo"
+          src="assets/img/logo-sign.png"
+          alt="Dream Carnival 夢想嘉年華"
+          width="268"
+          height="79"
+        />
+        <p class="gate-subtitle">{{ env.event.subtitle }}</p>
+      </header>
+
+      <!-- 入場門票：高對比奶油白票券，含票頭、撕線缺口、員編輸入與驗票動畫 -->
+      <form class="ticket" [class.is-error]="error()" (ngSubmit)="submit()">
+        <h1 class="sr-only">夢想嘉年華 入場門票</h1>
+
+        <div class="ticket-head">
+          <div class="ticket-head-left">
+            <span class="ticket-badge" aria-hidden="true">★ ADMIT ONE</span>
+            <span class="ticket-title">入場門票</span>
+          </div>
+          <span class="ticket-date">{{ ticketDate }}</span>
+        </div>
+
+        <div class="ticket-perf" aria-hidden="true"></div>
+
+        <div class="ticket-body">
+          <p class="ticket-org">
+            <span aria-hidden="true">✦</span>
+            {{ env.event.org }}
+            <span aria-hidden="true">✦</span>
+          </p>
+
+          <div class="field-group">
+            <label class="field-label" for="gate-emp-id">員工編號</label>
+            <div class="field-box" [class.is-error]="error()">
+              <span class="field-prefix" aria-hidden="true">No.</span>
+              <input
+                id="gate-emp-id"
+                class="field-input"
+                name="empId"
+                [ngModel]="empId()"
+                (ngModelChange)="empId.set($event); error.set('')"
+                [readonly]="phase() !== 'idle'"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                enterkeyhint="go"
+                placeholder="請輸入員工編號"
+                aria-describedby="gate-msg"
+                [attr.aria-invalid]="error() ? true : null"
+              />
+              @if (empId() && phase() === "idle") {
+              <button
+                type="button"
+                class="field-clear"
+                aria-label="清除員工編號"
+                (click)="clearEmpId()"
+              >
+                ✕
+              </button>
+              }
+            </div>
+          </div>
+
+          @if (error() || phase() !== "idle") {
+          <p
+            id="gate-msg"
+            class="ticket-msg"
+            [class.is-error]="error()"
+            [class.is-ok]="phase() !== 'idle'"
+            [attr.role]="error() ? 'alert' : null"
+            aria-live="polite"
+          >
+            @if (phase() !== "idle") { 驗票成功，歡迎進入夢想嘉年華！ } @else {
+            {{ error() }} }
+          </p>
+          }
+
+          <button
+            type="submit"
+            class="ticket-btn"
+            [disabled]="busy() || phase() !== 'idle'"
+          >
+            @if (busy()) {
+            <span class="loading loading-spinner loading-sm"></span>
+            } @if (phase() === "idle") {
+            <span>驗票入場</span>
+            <svg
+              class="btn-arrow"
+              viewBox="0 0 20 20"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            } @else {
+            <span>✓ 驗票成功</span>
+            }
+          </button>
+
+          <div class="ticket-barcode" aria-hidden="true"></div>
+
+          <span class="stamp" aria-hidden="true">
+            <b>已入場</b>
+            <small>ADMITTED</small>
+          </span>
+        </div>
+
+        <span class="scan-line" aria-hidden="true"></span>
+      </form>
+    </div>
+
+    <div class="gate-flash" aria-hidden="true"></div>
+  </main>
+</ion-content>

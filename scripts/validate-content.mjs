@@ -109,7 +109,27 @@ if (schedule) {
   });
 }
 const menu = load('menu.json');
-if (menu && !Array.isArray(menu.dishes)) err('menu.json', 'dishes 必須是陣列');
+if (menu) {
+  const f = 'menu.json';
+  if (!Array.isArray(menu.regions) || menu.regions.length === 0) err(f, 'regions 必須是非空陣列');
+  const regionIds = new Set();
+  (menu.regions ?? []).forEach((r, i) => {
+    const at = `regions[${i}]`;
+    if (!isStr(r?.id)) err(f, `${at}.id 必須是非空字串`);
+    else if (regionIds.has(r.id)) err(f, `地區 id 重複：${r.id}`);
+    else regionIds.add(r.id);
+    if (!isStr(r?.label)) err(f, `${at}.label 必須是非空字串`);
+    if (!Array.isArray(r?.dishes)) return err(f, `${at}.dishes 必須是陣列`);
+    const orders = new Set();
+    r.dishes.forEach((d, j) => {
+      const dat = `${at}.dishes[${j}]`;
+      if (!isPosInt(d?.order)) err(f, `${dat}.order 必須是正整數`);
+      else if (orders.has(d.order)) err(f, `${r.label ?? r.id} 的菜色順序重複：${d.order}`);
+      else orders.add(d.order);
+      if (!isStr(d?.name)) err(f, `${dat}.name 必須是非空字串`);
+    });
+  });
+}
 
 // --- 結果 --------------------------------------------------------------
 console.log(`名冊 ${rosterIds.size} 人・已開號碼 ${drawnCount} 個・得獎 ${winnerRows} 筆・節目 ${schedule?.items?.length ?? 0} 項`);

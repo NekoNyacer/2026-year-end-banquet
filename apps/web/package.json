@@ -5,10 +5,13 @@
   "description": "尾牙互動網頁前端（Angular + Ionic）",
   "scripts": {
     "ng": "ng",
+    "prestart": "node prepare-photo-runtime.mjs",
     "start": "ng serve",
+    "prebuild": "node prepare-photo-runtime.mjs",
     "build": "ng build",
     "test": "ng test --watch=false",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "prebuild:e2e": "node prepare-photo-runtime.mjs",
     "build:e2e": "ng build --configuration production,e2e"
   },
   "dependencies": {
@@ -20,6 +23,7 @@
     "@angular/router": "^22.3.2",
     "@angular/service-worker": "^22.3.2",
     "@ionic/angular": "^9.0.14",
+    "@mediapipe/tasks-vision": "0.10.32",
     "@yearend/game-engine": "1.0.0",
     "@yearend/shared": "1.0.0",
     "ionicons": "^8.1.1",
