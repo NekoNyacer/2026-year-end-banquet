@@ -238,7 +238,7 @@ test.describe('吉祥物拍照', () => {
       if (i < names.length - 1) await next.click();
     }
 
-    await page.getByRole('button', { name: '自動小羊頭套' }).click();
+    await page.getByRole('button', { name: '不戴頭套' }).click();
     await page.locator('input[type=file]').setInputFiles(facePhoto);
     const sticker = page.getByRole('button', { name: '移動小羊', exact: true });
     await expect(sticker).toBeVisible();
@@ -289,7 +289,8 @@ test.describe('吉祥物拍照', () => {
     // Isolate the wool overlay from the decorative panels at the edge of a frame.
     await page.route('**/assets/frames/frames.json', (route) => route.fulfill({ json: { frames: [] } }));
     await page.goto('/photo');
-    const hood = page.getByRole('button', { name: '自動小羊頭套' });
+    const hood = page.getByRole('button', { name: '插畫小羊' });
+    const noHood = page.getByRole('button', { name: '不戴頭套' });
     await expect(hood).toHaveAttribute('aria-pressed', 'true');
     await page.locator('input[type=file]').setInputFiles(facePhoto);
     await expect(page.getByText('已套用 2 個小羊頭套')).toBeVisible();
@@ -308,7 +309,7 @@ test.describe('吉祥物拍照', () => {
       { name: '左側人物的眼睛', x: 108, y: 370, replaced: false },
       { name: '右側人物的臉頰', x: 478, y: 401, replaced: false },
       { name: '人物上方的背景', x: 280, y: 175, replaced: false },
-      { name: '貼近頭頂的背景', x: 431, y: 213, replaced: false },
+      // 頭套照標準羊 D 做成比頭髮大一圈的圓蓬蓬羊毛頭，頭頂上方一小圈背景會被羊毛蓋住，不再檢查「貼近頭頂的背景」
       { name: '兩人頭套之間的空隙', x: 276, y: 312, replaced: false },
       { name: '右側人物的衣服', x: 432, y: 606, replaced: false },
     ];
@@ -333,7 +334,7 @@ test.describe('吉祥物拍照', () => {
     };
     const withHoods = await save();
     const hoodedRegions = await readJpegRegions();
-    await hood.click();
+    await noHood.click();
     await expect(hood).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(snapshot).not.toBe(hooded);
     expect((await save()).equals(withHoods)).toBe(false);

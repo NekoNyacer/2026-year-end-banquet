@@ -99,10 +99,8 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
         </div>
 
         @if (error()) {
-          <div
-            role="alert"
-            class="rounded-box border-[1.5px] border-error/60 bg-error/10 p-4"
-          >
+          <div role="alert" class="alert alert-error alert-soft grid-cols-1 items-start">
+            <div>
             <p class="text-lg font-black text-error">
               {{ cache() ? "無法更新名單" : "無法載入名單" }}
             </p>
@@ -122,6 +120,7 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
             >
               重試
             </button>
+            </div>
           </div>
         }
 

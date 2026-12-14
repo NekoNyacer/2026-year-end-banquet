@@ -23,9 +23,10 @@ interface Tile {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-header class="ion-no-border">
-      <header class="map-hero bg-secondary text-center">
+      <header class="map-hero carnival-sky text-center">
         <img class="mx-auto w-[min(268px,72vw)] h-auto" src="assets/img/logo-sign.png" alt="Dream Carnival 夢想嘉年華" width="268" height="79" />
         <p class="mt-2.5 text-[15px] font-bold text-white">{{ env.event.subtitle }}</p>
+        <span class="bunting" aria-hidden="true"></span>
       </header>
     </ion-header>
 
@@ -69,7 +70,7 @@ interface Tile {
             </a>
           }
         </nav>
-
+<!-- 
         <a class="bingo flex items-center gap-3 rounded-box px-4 py-4" routerLink="/bingo" routerDirection="root">
           <svg viewBox="0 0 24 24" class="size-7 shrink-0 fill-none stroke-primary stroke-[1.8]" aria-hidden="true">
             <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8L12 3.2Z" stroke-linejoin="round" />
@@ -79,7 +80,7 @@ interface Tile {
             <span class="text-sm text-muted">{{ bingoText() }}</span>
           </span>
           <span class="badge font-bold" [class]="bingoBadgeClass()">{{ bingoLabel() }}</span>
-        </a>
+        </a> -->
 
         <p class="text-center text-sm font-bold text-muted">
           @if (identity.empId(); as id) {
@@ -102,10 +103,12 @@ interface Tile {
   `,
   styles: `
     .map-hero {
-      padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 16px;
+      padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 18px;
     }
     .bingo {
-      border: 2px dashed #b9a98f;
+      background: var(--color-base-100);
+      border: 2px dashed rgba(199, 40, 45, 0.45);
+      box-shadow: 0 6px 0 rgba(245, 185, 66, 0.2);
     }
   `,
 })

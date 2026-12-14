@@ -6,7 +6,7 @@ import { environment } from '../../../environments/environment';
 import { loadPhotoImage, rasterizeFrame } from '../../core/frame-image';
 import { PhotoFaceDetector, type PhotoFace } from '../../core/photo-faces';
 import { PhotoFrameClearance } from '../../core/photo-frame-clearance';
-import { SheepHoodRenderer } from '../../core/sheep-hood';
+import { SheepHoodRenderer, type SheepHoodStyle } from '../../core/sheep-hood';
 import {
   SHARE_NOTICE,
   clampTransform,
@@ -50,7 +50,10 @@ const MAX_SOURCE_LONG = 2400;
 const JPEG_QUALITY = 0.9;
 const LIVE_HOOD_LONG_SIDE = 900;
 const LIVE_HOOD_INTERVAL = 125;
-const HOOD_SRC = 'assets/frames/sheep-hood-fill.png';
+const HOOD_SRC: Record<SheepHoodStyle, string> = {
+  flat: 'assets/frames/sheep-hood-fill.png',
+  '3d': 'assets/frames/sheep-hood-3d.png',
+};
 
 /**
  * 吉祥物相框拍照（規格 §5.7、§5.8）：純前端 canvas 合成，全程不上傳。
@@ -87,9 +90,10 @@ export class PhotoPage implements OnDestroy {
   protected readonly shareEnabled = environment.features.photoShare && !!environment.photoShareUrl;
   protected readonly notice = SHARE_NOTICE;
   protected readonly hoodEnabled = signal(true);
+  protected readonly hoodStyle = signal<SheepHoodStyle>('flat');
   protected readonly faceStatus = signal<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
   protected readonly photoFaces = signal<PhotoFace[]>([]);
-  private readonly hood = signal<HTMLImageElement | null>(null);
+  private readonly hoods = signal<Record<SheepHoodStyle, HTMLImageElement> | null>(null);
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly liveHoods = viewChild<ElementRef<HTMLCanvasElement>>('liveHoods');
@@ -100,7 +104,7 @@ export class PhotoPage implements OnDestroy {
   private editRevision = 0;
   private readonly source = signal<Source | null>(null);
   private faceDetector?: Promise<PhotoFaceDetector>;
-  private hoodImage?: Promise<HTMLImageElement>;
+  private hoodImages?: Promise<Record<SheepHoodStyle, HTMLImageElement>>;
   private readonly hoodRenderer = new SheepHoodRenderer();
   private readonly loadingFrames = signal(true);
   private readonly art = signal<FrameArt | null>(null);
@@ -356,8 +360,9 @@ export class PhotoPage implements OnDestroy {
 
   /* ───────────── 小羊頭套 ───────────── */
 
-  protected toggleHood(): void {
-    this.hoodEnabled.update((enabled) => !enabled);
+  protected setHood(style: SheepHoodStyle | null): void {
+    this.hoodEnabled.set(style !== null);
+    if (style) this.hoodStyle.set(style);
     this.invalidateResult();
   }
 
@@ -387,8 +392,10 @@ export class PhotoPage implements OnDestroy {
       this.faceDetector = undefined;
       throw error;
     });
-    this.hoodImage ??= loadPhotoImage(HOOD_SRC).catch((error) => {
-      this.hoodImage = undefined;
+    this.hoodImages ??= Promise.all([loadPhotoImage(HOOD_SRC.flat), loadPhotoImage(HOOD_SRC['3d'])])
+      .then(([flat, d3]) => ({ flat, '3d': d3 }))
+      .catch((error) => {
+      this.hoodImages = undefined;
       throw error;
     });
     const unavailable = () => {
@@ -397,9 +404,9 @@ export class PhotoPage implements OnDestroy {
       clearLive();
       this.faceStatus.set('unavailable');
     };
-    void Promise.all([this.faceDetector, this.hoodImage]).then(([detector, hood]) => {
+    void Promise.all([this.faceDetector, this.hoodImages]).then(([detector, hoods]) => {
       if (!active) return;
-      this.hood.set(hood);
+      this.hoods.set(hoods);
       if (photo) {
         this.photoFaces.set(detector.detect(photo, { w: photo.width, h: photo.height }));
       } else if (video && canvas) {
@@ -410,7 +417,7 @@ export class PhotoPage implements OnDestroy {
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime && video.videoWidth) {
               lastVideoTime = video.currentTime;
               const size = { w: video.videoWidth, h: video.videoHeight };
-              this.drawLiveHoods(canvas, hood, detector.detect(video, size), size);
+              this.drawLiveHoods(canvas, hoods, detector.detect(video, size), size);
             }
           } catch {
             unavailable();
@@ -426,7 +433,7 @@ export class PhotoPage implements OnDestroy {
     }).catch(unavailable);
   }
 
-  private drawLiveHoods(canvas: HTMLCanvasElement, hood: HTMLImageElement, faces: PhotoFace[], video: Size): void {
+  private drawLiveHoods(canvas: HTMLCanvasElement, hoods: Record<SheepHoodStyle, HTMLImageElement>, faces: PhotoFace[], video: Size): void {
     const { w, h } = limitLongSide(this.outSize(), LIVE_HOOD_LONG_SIDE);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
@@ -440,7 +447,8 @@ export class PhotoPage implements OnDestroy {
       ctx.translate(w, 0);
       ctx.scale(-1, 1);
     }
-    this.hoodRenderer.draw(ctx, hood, faces, coverTransform(video, { w, h }), this.frameArt()?.clearance, mirrored);
+    const style = this.hoodStyle();
+    this.hoodRenderer.draw(ctx, hoods[style], faces, coverTransform(video, { w, h }), this.frameArt()?.clearance, mirrored, style);
     ctx.restore();
   }
 
@@ -574,9 +582,10 @@ export class PhotoPage implements OnDestroy {
     ctx.fillRect(0, 0, w, h);
     const source = this.source();
     if (source) ctx.drawImage(source, t.x * k, t.y * k, source.width * t.scale * k, source.height * t.scale * k);
-    const hood = this.hood();
-    if (hood && this.hoodEnabled()) {
-      this.hoodRenderer.draw(ctx, hood, this.photoFaces(), { x: t.x * k, y: t.y * k, scale: t.scale * k }, this.frameArt()?.clearance);
+    const hoods = this.hoods();
+    if (hoods && this.hoodEnabled()) {
+      const style = this.hoodStyle();
+      this.hoodRenderer.draw(ctx, hoods[style], this.photoFaces(), { x: t.x * k, y: t.y * k, scale: t.scale * k }, this.frameArt()?.clearance, false, style);
     }
     const layer = this.frameArt()?.layer;
     if (layer) ctx.drawImage(layer, 0, 0, w, h);

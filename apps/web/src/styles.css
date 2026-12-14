@@ -24,25 +24,25 @@
   prefersdark: false;
   color-scheme: light;
 
-  --color-base-100: #ffffff; /* 卡片、輸入框 */
-  --color-base-200: #fff3e1; /* 頁面底色（奶油） */
-  --color-base-300: #f3dcbf; /* 米色：提示框、獎項標籤 */
-  --color-base-content: #253557; /* 深藍文字 */
-  --color-primary: #dd403b; /* 紅：主要按鈕、進行中 */
+  --color-base-100: #fffcf5; /* 卡片、輸入框（提案的紙色） */
+  --color-base-200: #fff7e9; /* 奶油：淺底區塊 */
+  --color-base-300: #f6e5c4; /* 米金：提示框、獎項標籤 */
+  --color-base-content: #132238; /* 墨藍文字 */
+  --color-primary: #c7282d; /* 紅：主要按鈕、進行中 */
   --color-primary-content: #ffffff;
-  --color-secondary: #3a9ed7; /* 天空藍：頁首 */
+  --color-secondary: #49a4d8; /* 天空藍：點綴 */
   --color-secondary-content: #ffffff;
-  --color-accent: #f5b75d; /* 金：強調、選中 */
-  --color-accent-content: #253557;
-  --color-neutral: #253557; /* 深藍：導覽列、深色按鈕 */
+  --color-accent: #f5b942; /* 金：強調、選中 */
+  --color-accent-content: #082b52;
+  --color-neutral: #082b52; /* 深藍：頁首、導覽列、深色按鈕 */
   --color-neutral-content: #ffffff;
-  --color-info: #3a9ed7;
+  --color-info: #49a4d8;
   --color-info-content: #ffffff;
-  --color-success: #2e7d4f;
+  --color-success: #1e7b67;
   --color-success-content: #ffffff;
-  --color-warning: #f5b75d;
-  --color-warning-content: #253557;
-  --color-error: #c62f2b;
+  --color-warning: #f5b942;
+  --color-warning-content: #082b52;
+  --color-error: #c7282d;
   --color-error-content: #ffffff;
 
   --radius-selector: 2rem;
@@ -58,26 +58,29 @@
 /* 額外的品牌色與字型（Tailwind 工具類別，例如 bg-sky、text-gold-bright） */
 @theme static {
   --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', 'Heiti TC', system-ui, sans-serif;
-  --color-sky: #3a9ed7;
-  --color-cream: #fff3e1;
-  --color-beige: #f3dcbf;
-  --color-navy: #253557;
-  --color-gold: #f5b75d;
-  --color-gold-bright: #ffd166;
-  --color-line: #efdfc8;
-  --color-muted: #6f7486;
+  --color-sky: #49a4d8;
+  --color-cream: #fff7e9;
+  --color-beige: #f6e5c4;
+  --color-navy: #082b52;
+  --color-navy-deep: #041f3e;
+  --color-red: #c7282d;
+  --color-gold: #f5b942;
+  --color-gold-bright: #f8d983;
+  --color-line: #eadcc5;
+  --color-muted: #657187;
+  --color-page: #efe6d6;
 }
 
 /* Ionic 的 CSS 變數（Ionic 元件內部在 Shadow DOM，只能用變數調整） */
 :root {
   --ion-font-family: var(--font-sans);
-  --ion-background-color: #fff3e1;
-  --ion-text-color: #253557;
-  --ion-color-primary: #dd403b;
-  --ion-color-primary-rgb: 221, 64, 59;
+  --ion-background-color: #efe6d6;
+  --ion-text-color: #132238;
+  --ion-color-primary: #c7282d;
+  --ion-color-primary-rgb: 199, 40, 45;
   --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-shade: #c23934;
-  --ion-color-primary-tint: #e0534f;
+  --ion-color-primary-shade: #af2328;
+  --ion-color-primary-tint: #cd3e42;
 }
 
 @layer base {
@@ -93,7 +96,7 @@
 /* 少量跨頁共用的版面類別 */
 @layer components {
   .page-pad {
-    padding: 16px 20px 28px;
+    padding: 32px 20px 28px; /* 頂部多留空間：彩旗（17px）垂在頁首下，不要貼住第一張卡片 */
   }
   .fine-print {
     color: var(--color-muted);
@@ -112,5 +115,208 @@
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * 2026-12-11 夢想嘉年華視覺：照設計師的〈旺年會周邊小物提案〉調整。
+ * 深藍放射光頁首＋彩旗、金色燈泡線、紙色卡片配金色位移陰影、
+ * 深藍膠囊標籤（金邊＋紅色硬陰影）、立體按鈕、紙花點點底。
+ * 這段不放進 layer：只改邊框、陰影、背景圖這類工具類別不會碰的屬性，蓋過 DaisyUI 元件預設。
+ */
+
+/* 頁面底：米色＋金色角落光＋三色紙花點點（靜態，不吃效能） */
+ion-content {
+  --background:
+    radial-gradient(circle at 14% 16%, rgba(245, 185, 66, 0.55) 0 2px, transparent 2.5px) 0 0 / 170px 170px,
+    radial-gradient(circle at 77% 26%, rgba(199, 40, 45, 0.35) 0 2px, transparent 2.5px) 0 0 / 230px 230px,
+    radial-gradient(circle at 42% 82%, rgba(73, 164, 216, 0.45) 0 2px, transparent 2.5px) 0 0 / 290px 290px,
+    radial-gradient(circle at 0% 0%, rgba(245, 185, 66, 0.2), transparent 45%),
+    var(--color-page);
+}
+
+/* 深藍放射光底（頁首、主舞台橫幅共用） */
+.carnival-sky {
+  position: relative;
+  overflow: visible; /* 彩旗要垂到頁首外、掛在內容頁頂端 */
+  background:
+    repeating-conic-gradient(from -18deg at 50% 130%, rgba(245, 185, 66, 0.11) 0 8deg, transparent 8deg 17deg),
+    linear-gradient(150deg, var(--color-navy-deep), var(--color-navy) 62%, #0f4871);
+  color: #fff;
+  box-shadow: inset 0 -3px 0 var(--color-gold);
+}
+
+/* 彩旗：掛在內容頁頂端（深藍頁首的下緣就是彩旗繩），三角旗往下垂到內容上（紅／金／青／奶油輪替） */
+.bunting {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 2;
+  filter: drop-shadow(0 2px 1px rgba(8, 43, 82, 0.18));
+  height: 17px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='112' height='17'><path d='M0 1h112' stroke='%23f8d983' stroke-width='2'/><path d='M2 1h24l-12 15z' fill='%23c7282d'/><path d='M30 1h24l-12 15z' fill='%23f5b942'/><path d='M58 1h24l-12 15z' fill='%231f6b68'/><path d='M86 1h24l-12 15z' fill='%23fff7e9'/></svg>") 0 0 / 112px 17px repeat-x;
+}
+
+/* 金色燈泡線（標題下的小裝飾） */
+.bulb-rule {
+  display: block;
+  width: 120px;
+  height: 7px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, var(--color-gold) 0 3px, transparent 3.4px) 0 50% / 18px 7px repeat-x,
+    linear-gradient(90deg, var(--color-red), var(--color-navy));
+  animation: bulbRun 3.8s linear infinite;
+}
+
+/* 深藍膠囊標籤：金邊＋紅色硬陰影（提案的 eyebrow） */
+.carnival-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--color-navy);
+  border: 2px solid var(--color-gold);
+  box-shadow: 0 3px 0 rgba(199, 40, 45, 0.8);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.carnival-pill::before {
+  content: '✦';
+  color: var(--color-gold);
+  font-size: 0.9em;
+}
+
+/* 卡片：紙色、深藍細框、金色位移陰影 */
+.card {
+  box-shadow:
+    0 6px 0 rgba(245, 185, 66, 0.2),
+    0 12px 26px rgba(8, 43, 82, 0.08);
+}
+.card-line {
+  border-color: rgba(8, 43, 82, 0.15);
+}
+a.card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+a.card:hover,
+a.card:active {
+  border-color: rgba(245, 185, 66, 0.85);
+  box-shadow:
+    0 8px 0 rgba(199, 40, 45, 0.14),
+    0 16px 30px rgba(8, 43, 82, 0.12);
+}
+
+/* 按鈕：立體嘉年華風（紅底金邊＋深藍硬陰影；深藍底金邊＋紅硬陰影） */
+.btn-primary {
+  background: linear-gradient(180deg, #d9403f, var(--color-red));
+  border: 2px solid var(--color-gold);
+  box-shadow: 0 4px 0 var(--color-navy);
+}
+.btn-neutral:not(.btn-outline) {
+  background: linear-gradient(150deg, var(--color-navy-deep), var(--color-navy));
+  border: 2px solid var(--color-gold);
+  box-shadow: 0 4px 0 rgba(199, 40, 45, 0.85);
+}
+/* 外框按鈕（更新名單、重拍…）：紙色底、深藍框、金色位移陰影；拍照頁深色介面上的頭套開關除外 */
+.btn-outline:not(.btn-primary):not(.hood-toggle) {
+  border: 2px solid var(--color-navy);
+  color: var(--color-navy);
+  background: var(--color-base-100);
+  box-shadow: 0 4px 0 rgba(245, 185, 66, 0.55);
+}
+.btn-primary,
+.btn-neutral,
+.btn-outline:not(.hood-toggle) {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.btn-primary:active,
+.btn-neutral:active,
+.btn-outline:not(.hood-toggle):active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--color-navy);
+}
+
+/* 標籤 */
+.badge-primary {
+  box-shadow: 0 2px 0 rgba(245, 185, 66, 0.7);
+}
+
+/*
+ * 提示框（各分頁共用：節目表／菜單／得獎名單／賓果／座位表的提醒與錯誤都用 .alert）：
+ * 紙色底（和卡片同色，跟米色頁面底拉開）＋深藍細框＋左側色條＋金色位移陰影。
+ * 色條用 inset 陰影畫，圓角時才不會被邊框切成弧形。
+ */
+.alert-soft,
+.alert-info {
+  --callout-bar: var(--color-gold);
+  background: var(--color-base-100);
+  border: 1.5px solid rgba(8, 43, 82, 0.15);
+  border-radius: 14px;
+  color: var(--color-base-content);
+  box-shadow:
+    inset 6px 0 0 var(--callout-bar),
+    0 4px 0 rgba(245, 185, 66, 0.2);
+  padding-left: 22px;
+}
+.alert-error.alert-soft {
+  --callout-bar: var(--color-red);
+  background: #fff3ef;
+}
+
+/* 分段切換（北部／中部／南部、宴會廳／場外） */
+.tabs-box {
+  background: var(--color-base-100);
+  border: 1.5px solid rgba(8, 43, 82, 0.15);
+  box-shadow: 0 4px 0 rgba(245, 185, 66, 0.2);
+}
+.tabs-box .tab-active,
+.tabs-box .tab:is(input:checked) {
+  background: var(--color-navy) !important;
+  color: #fff !important;
+  box-shadow: 0 0 0 2px var(--color-gold), 0 3px 0 2px rgba(199, 40, 45, 0.75);
+}
+
+/* 表格表頭：深藍＋金色底線 */
+.table thead th {
+  background: linear-gradient(90deg, var(--color-navy-deep), var(--color-navy));
+  color: #fff;
+  border-bottom: 3px solid var(--color-gold);
+}
+
+/* 底部導覽列：深藍漸層、金色頂線 */
+.dock {
+  background: linear-gradient(180deg, #0b335c, var(--color-navy-deep)) !important;
+  border-top: 3px solid var(--color-gold);
+  box-shadow: 0 -4px 0 rgba(199, 40, 45, 0.55);
+}
+.dock > .dock-active {
+  color: var(--color-gold-bright);
+}
+/* 選中的分頁不要 DaisyUI 的黃色底線，只靠顏色＋圖示狀態區分 */
+.dock > .dock-active::after {
+  display: none;
+}
+
+@keyframes bulbRun {
+  to {
+    background-position: 36px 50%, 0 0;
+  }
+}
+@keyframes starTwinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.75) rotate(0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2) rotate(18deg);
   }
 }

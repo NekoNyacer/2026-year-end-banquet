@@ -35,7 +35,7 @@ import { PageHeader } from '../../shared/page-header';
             </div>
           }
           @if (activeNote(); as note) {
-            <p class="rounded-box bg-base-300 px-3.5 py-3 text-[15px] font-medium">{{ note }}</p>
+            <div role="note" class="alert alert-info alert-soft text-[15px]">{{ note }}</div>
           }
           <ol class="card card-border card-line bg-base-100 px-4 py-1" role="tabpanel" aria-live="polite">
             @for (dish of visibleDishes(); track dish.order; let i = $index) {

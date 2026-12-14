@@ -31,6 +31,24 @@
       "output": { "w": 1080, "h": 1440 }
     },
     {
+      "id": "carnival-6",
+      "name": "馬戲團小羊",
+      "src": "assets/frames/carnival-6.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "carnival-7",
+      "name": "熱氣球小羊",
+      "src": "assets/frames/carnival-7.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
+      "id": "carnival-8",
+      "name": "彩紙派對",
+      "src": "assets/frames/carnival-8.png",
+      "output": { "w": 1080, "h": 1440 }
+    },
+    {
       "id": "carnival-custom",
       "name": "小羊自由佈置（可拖曳插圖）",
       "src": "assets/frames/carnival-custom.png",

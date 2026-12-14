@@ -1,5 +1,11 @@
 ion-content.dark {
-  --background: #1c1716;
+  --background: var(--color-navy-deep);
+}
+/* 拍照畫面底：和各分頁頁首同款的深藍底＋放射光芒（光芒中心放在預覽後方） */
+.camera-bg {
+  background:
+    repeating-conic-gradient(from -18deg at 50% 42%, rgba(245, 185, 66, 0.11) 0 8deg, transparent 8deg 17deg),
+    linear-gradient(150deg, var(--color-navy-deep), var(--color-navy) 62%, #0f4871);
 }
 .camera-preview {
   width: min(100%, max(170px, calc(75svh - 225px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));

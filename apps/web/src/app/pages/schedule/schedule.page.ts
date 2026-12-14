@@ -21,7 +21,7 @@ import { PageHeader } from '../../shared/page-header';
           <div role="alert" class="alert alert-error alert-soft">節目表暫時無法載入，請稍後再試。</div>
         } @else if (doc(); as d) {
           @if (d.note) {
-            <p class="rounded-box bg-base-300 px-3.5 py-3 text-[15px] font-medium">{{ d.note }}</p>
+            <div role="note" class="alert alert-info alert-soft text-[15px]">{{ d.note }}</div>
           }
           <ol class="card card-border card-line bg-base-100 px-4 py-1">
             @for (it of items(); track $index; let i = $index) {
