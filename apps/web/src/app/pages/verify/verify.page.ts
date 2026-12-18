@@ -86,7 +86,7 @@ export class VerifyPage {
   protected readonly seatText = computed(() => {
     const r = this.identity.roster();
     const s = r && this.checked() ? lookupSeat(r, this.checked()) : null;
-    return s ? `第 ${s.table} 桌 ${s.seat} 號` : '';
+    return s ? `第 ${s.table} 桌` : '';
   });
 
   constructor() {

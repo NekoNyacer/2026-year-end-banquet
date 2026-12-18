@@ -131,12 +131,12 @@
         儲存到手機
       </button>
       <button type="button" class="btn btn-outline btn-neutral btn-lg w-full bg-base-100 text-lg" (click)="retake()">重拍</button>
-      @if (shareEnabled) {
+      <!-- @if (shareEnabled) {
         <button type="button" class="btn btn-lg w-full border-0 bg-base-300 text-lg" [disabled]="!saved()" (click)="shareNotice.set(true)">分享給主辦方</button>
       } @else {
         <button type="button" class="btn btn-lg w-full text-base" disabled>分享給主辦方（收件方式確認後開放）</button>
-      }
-      <p class="fine-print">照片只在你的手機上合成，不會自動上傳。</p>
+      } -->
+      <!-- <p class="fine-print">照片只在你的手機上合成，不會自動上傳。</p> -->
 
       @if (resultUrl()) {
         <div class="card card-border card-line bg-base-100">
@@ -171,7 +171,7 @@
   </div>
 </ng-template>
 
-@if (shareNotice()) {
+<!-- @if (shareNotice()) {
   <div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="share-title">
     <div class="modal-box">
       <h2 id="share-title" class="text-xl font-black">分享給主辦方之前</h2>
@@ -187,4 +187,4 @@
       </div>
     </div>
   </div>
-}
+} -->

@@ -77,10 +77,10 @@ describe('roster', () => {
   const roster = buildRoster({
     seatsPerTable: 8,
     employees: [
-      { id: '000001', table: 3, seat: 5 },
-      { id: 'a002', table: 4, seat: 1 },
-      { id: '', table: 1, seat: 1 },
-      { id: '000009', table: 0, seat: 1 },
+      { id: '000001', table: 3 },
+      { id: 'a002', table: 4 },
+      { id: '', table: 1 },
+      { id: '000009', table: 0 },
       null,
     ],
   });
@@ -88,11 +88,11 @@ describe('roster', () => {
   it('壞資料列略過，其餘照常查詢', () => {
     expect(roster.doc.employees).toHaveLength(2);
     expect(roster.doc.seatsPerTable).toBe(8);
-    expect(lookupSeat(roster, '000001')).toEqual({ table: 3, seat: 5 });
+    expect(lookupSeat(roster, '000001')).toEqual({ table: 3 });
   });
 
   it('查詢會先正規化，前導零不能省', () => {
-    expect(lookupSeat(roster, ' Ａ００２ ')).toEqual({ table: 4, seat: 1 });
+    expect(lookupSeat(roster, ' Ａ００２ ')).toEqual({ table: 4 });
     expect(lookupSeat(roster, '1')).toBeNull();
     expect(normalizeEmpId('　ab 12 ')).toBe('AB12');
   });

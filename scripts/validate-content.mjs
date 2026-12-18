@@ -2,7 +2,7 @@
  * 發布前檢查 apps/web/src/assets/content 下的 JSON（沒有任何相依套件，Node 就能跑）。
  * 本機：npm run validate；CI 在建置前也會跑，有錯誤就不部署（避免把壞資料發給上千支手機）。
  *
- * 錯誤（exit 1）：JSON 解析失敗、欄位缺漏或格式錯誤、賓果號碼超出範圍或重複、名冊座位重複。
+ * 錯誤（exit 1）：JSON 解析失敗、欄位缺漏或格式錯誤、賓果號碼超出範圍或重複、名冊座位重複（座號選填，有寫才檢查）。
  * 警告（不擋部署）：得獎名單裡的員工編號不在名冊內。
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -31,7 +31,8 @@ const roster = load('roster.json');
 const rosterIds = new Set();
 if (roster) {
   const f = 'roster.json';
-  if (!isPosInt(roster.seatsPerTable)) err(f, 'seatsPerTable 必須是正整數');
+  // seatsPerTable、seat 都是選填：只排桌不排座時可以整個拿掉
+  if (roster.seatsPerTable !== undefined && !isPosInt(roster.seatsPerTable)) err(f, 'seatsPerTable 有寫的話必須是正整數');
   if (!Array.isArray(roster.employees) || roster.employees.length === 0) err(f, 'employees 必須是非空陣列');
   const seatKeys = new Set();
   (roster.employees ?? []).forEach((e, i) => {
@@ -41,7 +42,9 @@ if (roster) {
     if (id !== e.id) err(f, `${at}.id「${e.id}」含空白或小寫，請改成「${id}」`);
     if (rosterIds.has(id)) err(f, `員工編號重複：${id}`);
     rosterIds.add(id);
-    if (!isPosInt(e.table) || !isPosInt(e.seat)) return err(f, `${at}（${e.id}）table、seat 必須是正整數`);
+    if (!isPosInt(e.table)) return err(f, `${at}（${e.id}）table 必須是正整數`);
+    if (e.seat === undefined) return;
+    if (!isPosInt(e.seat)) return err(f, `${at}（${e.id}）seat 有寫的話必須是正整數`);
     if (isPosInt(roster.seatsPerTable) && e.seat > roster.seatsPerTable) err(f, `${e.id} 的座號 ${e.seat} 超過每桌 ${roster.seatsPerTable} 位`);
     const k = `${e.table}-${e.seat}`;
     if (seatKeys.has(k)) err(f, `座位重複：第 ${e.table} 桌 ${e.seat} 號（${e.id}）`);

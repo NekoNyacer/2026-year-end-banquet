@@ -1,12 +1,11 @@
 /**
- * 員工名冊（assets/content/roster.json）：員工編號 → 桌次、座號。
- * 名冊是靜態檔，任何人都能下載；所以只放座位，不放姓名。
+ * 員工名冊（assets/content/roster.json）：員工編號 → 桌次。
+ * 名冊是靜態檔，任何人都能下載；所以只放桌次，不放姓名。
  * 員工編號一律當字串處理，保留前導零。
  */
 export interface RosterEntry {
   id: string;
   table: number;
-  seat: number;
 }
 
 export interface RosterDoc {
@@ -22,7 +21,6 @@ export interface RosterDoc {
 
 export interface Seat {
   table: number;
-  seat: number;
 }
 
 export interface RosterIndex {
@@ -50,10 +48,9 @@ export function buildRoster(raw: unknown): RosterIndex {
     const r = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
     const id = typeof r['id'] === 'string' || typeof r['id'] === 'number' ? normalizeEmpId(String(r['id'])) : '';
     const table = posInt(r['table']);
-    const seat = posInt(r['seat']);
-    if (!id || table === null || seat === null) continue;
-    byId.set(id, { table, seat });
-    employees.push({ id, table, seat });
+    if (!id || table === null) continue;
+    byId.set(id, { table });
+    employees.push({ id, table });
   }
   const doc: RosterDoc = {
     updatedAt: typeof o['updatedAt'] === 'string' ? o['updatedAt'] : undefined,

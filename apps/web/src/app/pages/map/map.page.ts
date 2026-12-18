@@ -14,9 +14,11 @@ interface Tile {
   img: string;
   /** 入口同時是導覽列上的分頁時填；換頁的方向與轉場依導覽列順序（見 TabNav） */
   tab?: TabKey;
+  /** 橫跨兩欄 */
+  wide?: boolean;
 }
 
-/** 園區地圖＝功能首頁（規格 §5.3）：五個入口、目前節目、賓果狀態、頁尾短網址與聲明 */
+/** 園區地圖＝功能首頁（規格 §5.3）：舞台卡（目前節目＋節目表入口）、座位表（直接顯示自己的桌號）等入口，格子撐滿畫面 */
 @Component({
   selector: 'app-map-page',
   imports: [IonHeader, IonContent, RouterLink, IonRouterLinkWithHref],
@@ -31,41 +33,80 @@ interface Tile {
     </ion-header>
 
     <ion-content>
-      <main class="page-pad flex flex-col gap-3.5">
-        <a class="card card-border card-line bg-base-100" routerLink="/schedule" [routerDirection]="tabNav.directionTo('schedule')" [routerAnimation]="tabTransition">
-          <div class="card-body gap-1 p-4">
-            <p class="flex items-center gap-2.5 text-[15px] font-bold text-muted">
-              @switch (now().status) {
-                @case ('live') {
-                  <span class="badge badge-primary font-bold">進行中</span>
-                }
-                @case ('before') {
-                  <span class="badge border-0 bg-base-300 font-bold">即將開始</span>
-                }
-                @default {
-                  <span class="badge badge-ghost font-bold">已結束</span>
-                }
+      <main class="page-pad flex min-h-full flex-col gap-3.5">
+        <a class="stage" routerLink="/schedule" [routerDirection]="tabNav.directionTo('schedule')" [routerAnimation]="tabTransition">
+          <p class="stage-marquee">
+            @switch (now().status) {
+              @case ('live') {
+                <span class="stage-live"><i aria-hidden="true"></i>進行中</span>
               }
-              {{ now().range }}
-            </p>
-            <p class="mt-1 text-[22px] font-black">{{ now().title }}</p>
-            @if (now().next) {
-              <p class="text-[15px] text-muted">{{ now().next }}</p>
+              @case ('before') {
+                <span class="stage-chip">即將開始</span>
+              }
+              @default {
+                <span class="stage-chip">已結束</span>
+              }
             }
+            @if (now().range) {
+              <span>{{ now().range }}</span>
+            }
+            <span class="stage-more">
+              節目表
+              <svg viewBox="0 0 24 24" class="size-4 fill-none stroke-current stroke-[2.8]" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </p>
+          <div class="stage-main">
+            <div class="min-w-0 flex-1">
+              <p class="text-[22px] font-black leading-tight">{{ now().title }}</p>
+              @if (now().next) {
+                <p class="mt-1.5 text-[15px] font-bold text-muted">{{ now().next }}</p>
+              }
+            </div>
+            <img src="assets/img/carousel.png" alt="" class="stage-art" />
           </div>
         </a>
 
-        <nav class="grid grid-cols-2 gap-3" aria-label="園區設施">
+        <nav class="grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(132px,3fr)_minmax(132px,3fr)_minmax(88px,2fr)] gap-3" aria-label="園區設施">
           @for (t of tiles; track t.path) {
             <a
               class="card card-border card-line bg-base-100 active:scale-[0.98] transition-transform"
+              [class.col-span-2]="t.wide"
               [routerLink]="t.path"
               [routerDirection]="t.tab ? tabNav.directionTo(t.tab) : 'forward'"
               [routerAnimation]="t.tab ? tabTransition : undefined"
             >
-              <div class="card-body items-center justify-end gap-2 px-2 pt-3 pb-3.5 min-h-32">
-                <img [src]="t.img" alt="" class="w-[78px] h-[72px] object-contain" />
-                <span class="text-lg font-black">{{ t.label }}</span>
+              <div
+                [class]="
+                  t.wide
+                    ? 'card-body min-h-0 flex-row items-center justify-center gap-5 px-4 py-2'
+                    : 'card-body min-h-0 items-center justify-center gap-1.5 px-2 py-3'
+                "
+              >
+                <!-- 圖片不撐高格子：格子高度由版面分配，圖片在剩下的空間裡等比縮放 -->
+                <span class="relative min-h-0 self-stretch" [class]="t.wide ? 'w-[104px] shrink-0' : 'flex-1'">
+                  @if (t.tab === 'seats') {
+                    <!-- 座位表：一塊路牌，桌次直接寫在牌子上（文字區對齊 sign-table.svg 的藍底） -->
+                    <span class="table-sign">
+                      <img src="assets/img/sign-table.svg" alt="" class="absolute inset-0 size-full" />
+                      <span class="table-sign-text">
+                        @if (identity.seat(); as s) {
+                          第 {{ s.table }} 桌
+                        } @else if (identity.empId()) {
+                          查看桌次
+                        } @else {
+                          輸入編號
+                        }
+                      </span>
+                    </span>
+                  } @else {
+                    <img [src]="t.img" alt="" class="absolute inset-0 size-full object-contain" />
+                  }
+                </span>
+                <span class="flex shrink-0 flex-col items-center">
+                  <span class="text-xl font-black">{{ t.label }}</span>
+                </span>
               </div>
             </a>
           }
@@ -86,7 +127,7 @@ interface Tile {
           @if (identity.empId(); as id) {
             員工編號 {{ id }}
             @if (identity.seat(); as s) {
-              ・第 {{ s.table }} 桌 {{ s.seat }} 號
+              ・第 {{ s.table }} 桌
             }
             ・<a class="underline underline-offset-2" routerLink="/" routerDirection="root">更換</a>
           } @else {
@@ -102,6 +143,115 @@ interface Tile {
     </ion-content>
   `,
   styles: `
+    /* 舞台卡：紙色票券＋紅色跑馬燈頂條（金色燈泡），和深藍頁首拉開；整張卡是節目表入口 */
+    .stage {
+      display: block;
+      overflow: hidden;
+      border: 2px solid var(--color-navy);
+      border-radius: var(--radius-box);
+      background: var(--color-base-100);
+      box-shadow:
+        0 6px 0 rgba(199, 40, 45, 0.85),
+        0 14px 26px rgba(8, 43, 82, 0.12);
+      transition: transform 0.15s;
+    }
+    .stage:active {
+      transform: scale(0.985);
+    }
+    .stage-marquee {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 12px 8px 16px;
+      background:
+        radial-gradient(circle, var(--color-gold-bright) 0 2.5px, transparent 3px) 4px 4px / 16px 8px repeat-x,
+        linear-gradient(180deg, #d9403f, var(--color-red));
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .stage-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px 12px 18px;
+      color: var(--color-navy);
+    }
+    .stage-art {
+      flex: none;
+      width: 68px;
+      height: auto;
+    }
+    .stage-more {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: auto;
+      color: var(--color-gold-bright);
+      font-size: 15px;
+    }
+    .stage-chip,
+    .stage-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 1px 11px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .stage-chip {
+      background: var(--color-base-100);
+      color: var(--color-navy);
+    }
+    .stage-live {
+      background: var(--color-navy);
+      border: 2px solid var(--color-gold-bright);
+      padding: 0 10px;
+      color: #fff;
+    }
+    .stage-live i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--color-gold-bright);
+      animation: stage-pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes stage-pulse {
+      50% {
+        opacity: 0.25;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .stage-live i {
+        animation: none;
+      }
+    }
+    .table-sign {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      height: 100%;
+      max-width: 100%;
+      aspect-ratio: 200 / 116;
+      container-type: size;
+    }
+    .table-sign-text {
+      position: absolute;
+      top: 24%;
+      bottom: 26%;
+      left: 17%;
+      right: 17%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      color: #fff;
+      font-size: 25cqh;
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: 0 2px 0 rgba(4, 31, 62, 0.35);
+    }
     .map-hero {
       padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 18px;
     }
@@ -117,11 +267,11 @@ export class MapPage implements OnDestroy {
   protected readonly tabNav = inject(TabNav);
   protected readonly tabTransition = tabTransition;
   protected readonly tiles: Tile[] = [
-    { path: '/schedule', label: '節目表', img: 'assets/img/carousel.png', tab: 'schedule' },
+    { path: '/seats', label: '座位表', img: 'assets/img/signpost.png', tab: 'seats' },
     { path: '/menu', label: '桌菜菜單', img: 'assets/img/balloon.png', tab: 'menu' },
     { path: '/winners', label: '得獎名單', img: 'assets/img/ferris-wheel.png', tab: 'winners' },
     { path: '/profile', label: '角色介紹', img: 'assets/img/sheep-face.png' },
-    { path: '/photo', label: '吉祥物拍照', img: 'assets/img/sheep-cloud-b.png' },
+    { path: '/photo', label: '吉祥物拍照', img: 'assets/img/camera.svg', wide: true },
   ];
 
   private readonly schedule = signal<ScheduleDoc | null>(null);

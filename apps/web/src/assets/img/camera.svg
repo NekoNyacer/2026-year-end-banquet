@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 144" width="156" height="144">
+  <defs>
+    <clipPath id="body">
+      <rect x="14" y="38" width="128" height="90" rx="15" />
+    </clipPath>
+  </defs>
+
+  <!-- 底部暖色光暈（呼應熱氣球的奶油底） -->
+  <ellipse cx="80" cy="84" rx="68" ry="58" fill="#faddb0" opacity="0.55" />
+  <ellipse cx="78" cy="136" rx="52" ry="5" fill="#8d7962" opacity="0.22" />
+
+  <!-- 頂部：觀景窗與閃光燈 -->
+  <rect x="28" y="23" width="46" height="22" rx="6" fill="#1e232e" />
+  <rect x="35" y="28" width="32" height="9" rx="3" fill="#fddb83" />
+  <rect x="38" y="30" width="10" height="3" rx="1.5" fill="#fcf0dc" />
+  <!-- 快門鈕 -->
+  <rect x="106" y="27" width="24" height="18" rx="5" fill="#a22e30" />
+  <rect x="109" y="21" width="18" height="12" rx="5" fill="#c82e31" />
+  <rect x="113" y="23.5" width="8" height="3" rx="1.5" fill="#f0cb99" />
+
+  <!-- 機身 -->
+  <rect x="14" y="38" width="128" height="90" rx="15" fill="#253557" />
+  <g clip-path="url(#body)">
+    <!-- 底部皮革 -->
+    <rect x="14" y="112" width="128" height="16" fill="#29303d" />
+    <!-- 紅白遮陽棚條紋 -->
+    <g>
+      <rect x="14" y="38" width="16" height="15" fill="#fcf0dc" />
+      <rect x="30" y="38" width="16" height="15" fill="#b73232" />
+      <rect x="46" y="38" width="16" height="15" fill="#fcf0dc" />
+      <rect x="62" y="38" width="16" height="15" fill="#b73232" />
+      <rect x="78" y="38" width="16" height="15" fill="#fcf0dc" />
+      <rect x="94" y="38" width="16" height="15" fill="#b73232" />
+      <rect x="110" y="38" width="16" height="15" fill="#fcf0dc" />
+      <rect x="126" y="38" width="16" height="15" fill="#b73232" />
+      <circle cx="22" cy="53" r="8" fill="#fcf0dc" />
+      <circle cx="38" cy="53" r="8" fill="#b73232" />
+      <circle cx="54" cy="53" r="8" fill="#fcf0dc" />
+      <circle cx="70" cy="53" r="8" fill="#b73232" />
+      <circle cx="86" cy="53" r="8" fill="#fcf0dc" />
+      <circle cx="102" cy="53" r="8" fill="#b73232" />
+      <circle cx="118" cy="53" r="8" fill="#fcf0dc" />
+      <circle cx="134" cy="53" r="8" fill="#b73232" />
+    </g>
+  </g>
+
+  <!-- 鏡頭 -->
+  <circle cx="78" cy="90" r="33" fill="#fcf0dc" />
+  <circle cx="78" cy="90" r="29" fill="#f5bd6c" />
+  <circle cx="78" cy="90" r="24" fill="#1e232e" />
+  <circle cx="78" cy="90" r="18" fill="#253557" />
+  <circle cx="78" cy="90" r="11" fill="#3b5086" />
+  <circle cx="78" cy="90" r="5" fill="#1e232e" />
+  <ellipse cx="68.5" cy="80.5" rx="6.5" ry="4" transform="rotate(-40 68.5 80.5)" fill="#ffffff" opacity="0.92" />
+  <circle cx="86.5" cy="98.5" r="2.4" fill="#ffffff" opacity="0.7" />
+
+  <!-- 兩側點綴：金星與小指示燈 -->
+  <path d="M123 80l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z" fill="#fddb83" />
+  <circle cx="31" cy="84" r="4.5" fill="#f5bd6c" />
+  <circle cx="31" cy="98" r="3" fill="#c82e31" />
+</svg>

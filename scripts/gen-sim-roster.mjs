@@ -27,14 +27,14 @@ const rnd = () => {
 
 // 座位 (桌, 號) 全部列出後洗牌，再依序發給員工編號 000001…，讓編號和桌次沒有規律
 const seats = [];
-for (let i = 0; i < count; i++) seats.push({ table: Math.floor(i / perTable) + 1, seat: (i % perTable) + 1 });
+for (let i = 0; i < count; i++) seats.push({ table: Math.floor(i / perTable) + 1 });
 for (let i = seats.length - 1; i > 0; i--) {
   const j = Math.floor(rnd() * (i + 1));
   [seats[i], seats[j]] = [seats[j], seats[i]];
 }
 
 const width = 6;
-const lines = seats.map((s, i) => `    { "id": "${String(i + 1).padStart(width, '0')}", "table": ${s.table}, "seat": ${s.seat} }`);
+const lines = seats.map((s, i) => `    { "id": "${String(i + 1).padStart(width, '0')}", "table": ${s.table} }`);
 const first = String(1).padStart(width, '0');
 const last = String(count).padStart(width, '0');
 const json = `{
