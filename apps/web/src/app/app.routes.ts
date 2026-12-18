@@ -20,6 +20,7 @@ export const routes: Routes = [
       { path: 'menu', loadComponent: () => import('./pages/menu/menu.page').then((m) => m.MenuPage), title: '桌菜菜單｜夢想嘉年華' },
       { path: 'winners', loadComponent: () => import('./pages/winners/winners.page').then((m) => m.WinnersPage), title: '得獎名單｜夢想嘉年華' },
       { path: 'seats', loadComponent: () => import('./pages/seats/seats.page').then((m) => m.SeatsPage), title: '座位表｜夢想嘉年華' },
+      { path: 'profile', loadComponent: () => import('./pages/profile/profile').then((m) => m.Profile), title: '角色介紹｜夢想嘉年華' },
       { path: 'bingo', loadComponent: () => import('./pages/bingo/bingo.page').then((m) => m.BingoPage), title: '賓果｜夢想嘉年華' },
     ],
   },

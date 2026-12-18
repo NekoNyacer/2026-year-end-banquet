@@ -1,0 +1,192 @@
+{
+ "source": "StarSheep_web_threejs_1218.zip manifest.json（只保留主角）",
+ "version": "1.0 (2026-12-18)",
+ "model": "models/starsheep.glb",
+ "bytes": 1532008,
+ "face_material": "StarSheep_Body",
+ "default_expression": "happy",
+ "clips": [
+  {
+   "name": "amazed_look_up",
+   "label": "驚喜抬頭",
+   "duration": 5.0,
+   "loop": false
+  },
+  {
+   "name": "bow",
+   "label": "鞠躬",
+   "duration": 1.875,
+   "loop": false
+  },
+  {
+   "name": "cheer_jump",
+   "label": "歡呼跳躍",
+   "duration": 2.5,
+   "loop": false
+  },
+  {
+   "name": "farewell",
+   "label": "道別",
+   "duration": 2.0,
+   "loop": false
+  },
+  {
+   "name": "hold_ticket",
+   "label": "拿著票券",
+   "duration": 2.5,
+   "loop": false
+  },
+  {
+   "name": "idle",
+   "label": "待機",
+   "duration": 2.5,
+   "loop": true
+  },
+  {
+   "name": "lead_by_hand_left",
+   "label": "牽手帶路（左）",
+   "duration": 1.333,
+   "loop": false
+  },
+  {
+   "name": "lead_by_hand_right",
+   "label": "牽手帶路（右）",
+   "duration": 1.333,
+   "loop": false
+  },
+  {
+   "name": "offer_paw",
+   "label": "伸出手掌",
+   "duration": 2.5,
+   "loop": false
+  },
+  {
+   "name": "offer_ticket",
+   "label": "遞出票券",
+   "duration": 3.5,
+   "loop": false
+  },
+  {
+   "name": "peek",
+   "label": "探頭（右）",
+   "duration": 3.125,
+   "loop": false
+  },
+  {
+   "name": "peek_left",
+   "label": "探頭（左）",
+   "duration": 3.125,
+   "loop": false
+  },
+  {
+   "name": "point_left",
+   "label": "左手指引",
+   "duration": 2.5,
+   "loop": false
+  },
+  {
+   "name": "point_right",
+   "label": "右手指引",
+   "duration": 2.5,
+   "loop": false
+  },
+  {
+   "name": "pop_out",
+   "label": "跳出登場",
+   "duration": 1.333,
+   "loop": false
+  },
+  {
+   "name": "walk",
+   "label": "走路",
+   "duration": 1.0,
+   "loop": true
+  },
+  {
+   "name": "walk_back_wave",
+   "label": "邊走邊回頭揮手",
+   "duration": 3.333,
+   "loop": false
+  },
+  {
+   "name": "wave_left",
+   "label": "左手揮手",
+   "duration": 1.667,
+   "loop": false
+  },
+  {
+   "name": "wave_right",
+   "label": "右手揮手",
+   "duration": 1.667,
+   "loop": false
+  }
+ ],
+ "expressions": [
+  {
+   "key": "happy",
+   "label": "開心（V7d 版）",
+   "texture": "faces/happy.webp"
+  },
+  {
+   "key": "laughing",
+   "label": "大笑",
+   "texture": "faces/laughing.webp"
+  },
+  {
+   "key": "wink",
+   "label": "眨眼",
+   "texture": "faces/wink.webp"
+  },
+  {
+   "key": "surprised",
+   "label": "驚訝",
+   "texture": "faces/surprised.webp"
+  },
+  {
+   "key": "heartfelt",
+   "label": "感動",
+   "texture": "faces/heartfelt.webp"
+  },
+  {
+   "key": "happy_closed",
+   "label": "瞇眼笑",
+   "texture": "faces/happy_closed.webp"
+  },
+  {
+   "key": "excited",
+   "label": "興奮",
+   "texture": "faces/excited.webp"
+  },
+  {
+   "key": "pleased_wink",
+   "label": "得意眨眼",
+   "texture": "faces/pleased_wink.webp"
+  },
+  {
+   "key": "astonished",
+   "label": "大吃一驚",
+   "texture": "faces/astonished.webp"
+  },
+  {
+   "key": "giggling",
+   "label": "咯咯笑",
+   "texture": "faces/giggling.webp"
+  },
+  {
+   "key": "curious",
+   "label": "好奇",
+   "texture": "faces/curious.webp"
+  },
+  {
+   "key": "playful",
+   "label": "調皮",
+   "texture": "faces/playful.webp"
+  },
+  {
+   "key": "sleepy",
+   "label": "想睡",
+   "texture": "faces/sleepy.webp"
+  }
+ ],
+ "note": "影片中的毛髮（約 18 萬條 Blender 曲線）無法放進 glTF，網頁版用底下的羊毛網格。"
+}

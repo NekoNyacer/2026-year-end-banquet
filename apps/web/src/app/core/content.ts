@@ -91,7 +91,32 @@ export interface VenueDoc {
   };
 }
 
-export type ContentName = 'schedule' | 'menu' | 'winners' | 'bingo' | 'roster' | 'venue';
+export interface KaniItem {
+  /** 對應圖檔 assets/kani/img/<前綴>_<key>.webp */
+  key: string;
+  label: string;
+  desc?: string;
+}
+
+/** 角色介紹頁（assets/content/kani.json） */
+export interface KaniDoc {
+  name: string;
+  /** 名字旁的英文小字 */
+  nameEn: string;
+  /** 身分 */
+  role: string;
+  /** 「認識卡尼」分頁的資料列（個性、最喜歡、口頭禪…） */
+  facts: { label: string; value: string }[];
+  expressions: KaniItem[];
+  /** expression＝播這個動作時 3D 模型換上的表情（expressions 的 key，對應算圖時用的表情） */
+  poses: (KaniItem & { expression?: string })[];
+  /** 「造型細節」分頁上方的提示 */
+  detailHint: string;
+  /** 造型細節；標記在正面圖上的位置見 profile.ts 的 SPOTS */
+  details: (KaniItem & { tag: string; desc: string })[];
+}
+
+export type ContentName = 'schedule' | 'menu' | 'winners' | 'bingo' | 'roster' | 'venue' | 'kani';
 
 /**
  * 讀取 assets/content 下的 JSON。

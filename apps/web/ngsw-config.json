@@ -26,6 +26,14 @@
       }
     },
     {
+      "name": "kani",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/assets/kani/**"]
+      }
+    },
+    {
       "name": "fonts",
       "installMode": "lazy",
       "updateMode": "lazy",

@@ -120,6 +120,7 @@ export class MapPage implements OnDestroy {
     { path: '/schedule', label: '節目表', img: 'assets/img/carousel.png', tab: 'schedule' },
     { path: '/menu', label: '桌菜菜單', img: 'assets/img/balloon.png', tab: 'menu' },
     { path: '/winners', label: '得獎名單', img: 'assets/img/ferris-wheel.png', tab: 'winners' },
+    { path: '/profile', label: '角色介紹', img: 'assets/img/sheep-face.png' },
     { path: '/photo', label: '吉祥物拍照', img: 'assets/img/sheep-cloud-b.png' },
   ];
 

@@ -5,7 +5,7 @@
  * 錯誤（exit 1）：JSON 解析失敗、欄位缺漏或格式錯誤、賓果號碼超出範圍或重複、名冊座位重複。
  * 警告（不擋部署）：得獎名單裡的員工編號不在名冊內。
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('../apps/web/src/assets/content/', import.meta.url));
@@ -129,6 +129,42 @@ if (menu) {
       if (!isStr(d?.name)) err(f, `${dat}.name 必須是非空字串`);
     });
   });
+}
+
+// --- kani.json（角色介紹頁）--------------------------------------------
+// 圖片依 key 對應 assets/kani/img/<前綴>_<key>.webp；改 key 前要先放好同名圖檔
+const kani = load('kani.json');
+if (kani) {
+  const f = 'kani.json';
+  const imgDir = fileURLToPath(new URL('../apps/web/src/assets/kani/img/', import.meta.url));
+  for (const k of ['name', 'nameEn', 'role', 'detailHint']) if (!isStr(kani[k])) err(f, `${k} 必須是非空字串`);
+  if (!Array.isArray(kani.facts) || kani.facts.length === 0) err(f, 'facts 必須是非空陣列');
+  (kani.facts ?? []).forEach((p, i) => {
+    if (!isStr(p?.label) || !isStr(p?.value)) err(f, `facts[${i}] 需要 label、value 兩個非空字串`);
+  });
+  (kani.details ?? []).forEach((d, i) => {
+    if (!isStr(d?.tag) || !isStr(d?.desc)) err(f, `details[${i}] 需要 tag（標記上的短名）與 desc`);
+  });
+  const exprKeys = new Set((kani.expressions ?? []).map((e) => e?.key));
+  (kani.poses ?? []).forEach((p, i) => {
+    if (p?.expression !== undefined && !exprKeys.has(p.expression)) err(f, `poses[${i}].expression「${p.expression}」不在 expressions 的 key 裡`);
+  });
+  if (!existsSync(`${imgDir}turnaround_front.webp`)) err(f, '找不到造型細節用的正面圖 assets/kani/img/turnaround_front.webp');
+  const groups = { expressions: 'expr', poses: 'pose', details: 'detail' };
+  for (const [g, prefix] of Object.entries(groups)) {
+    if (!Array.isArray(kani[g]) || kani[g].length === 0) {
+      err(f, `${g} 必須是非空陣列`);
+      continue;
+    }
+    const keys = new Set();
+    kani[g].forEach((it, i) => {
+      const at = `${g}[${i}]`;
+      if (!isStr(it?.key) || !isStr(it?.label)) return err(f, `${at} 需要 key、label 兩個非空字串`);
+      if (keys.has(it.key)) err(f, `${g} 的 key 重複：${it.key}`);
+      keys.add(it.key);
+      if (!existsSync(`${imgDir}${prefix}_${it.key}.webp`)) err(f, `${at}（${it.label}）找不到圖檔 assets/kani/img/${prefix}_${it.key}.webp`);
+    });
+  }
 }
 
 // --- 結果 --------------------------------------------------------------

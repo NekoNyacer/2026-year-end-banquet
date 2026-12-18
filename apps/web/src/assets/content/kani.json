@@ -1,0 +1,142 @@
+{
+  "name": "卡尼",
+  "nameEn": "StarSheep",
+  "role": "夢想嘉年華的領路小羊・開場主持",
+  "facts": [
+    {
+      "label": "個性",
+      "value": "活潑・愛玩・好奇・親切・樂觀"
+    },
+    {
+      "label": "最喜歡",
+      "value": "熱鬧的遊行和大家的笑容"
+    },
+    {
+      "label": "口頭禪",
+      "value": "「跟著星光走，今晚一起玩到最高點！」"
+    }
+  ],
+  "expressions": [
+    {
+      "key": "happy",
+      "label": "開心"
+    },
+    {
+      "key": "laughing",
+      "label": "大笑"
+    },
+    {
+      "key": "wink",
+      "label": "眨眼"
+    },
+    {
+      "key": "surprised",
+      "label": "驚訝"
+    },
+    {
+      "key": "heartfelt",
+      "label": "感動"
+    },
+    {
+      "key": "happy_closed",
+      "label": "瞇眼笑"
+    },
+    {
+      "key": "excited",
+      "label": "興奮"
+    },
+    {
+      "key": "pleased_wink",
+      "label": "得意"
+    },
+    {
+      "key": "astonished",
+      "label": "嚇一跳"
+    },
+    {
+      "key": "giggling",
+      "label": "偷笑"
+    },
+    {
+      "key": "curious",
+      "label": "好奇"
+    },
+    {
+      "key": "playful",
+      "label": "調皮"
+    },
+    {
+      "key": "sleepy",
+      "label": "想睡"
+    }
+  ],
+  "poses": [
+    {
+      "key": "cheer_jump",
+      "label": "歡呼跳躍",
+      "expression": "excited"
+    },
+    {
+      "key": "wave_right",
+      "label": "揮手打招呼",
+      "expression": "happy"
+    },
+    {
+      "key": "bow",
+      "label": "鞠躬",
+      "expression": "happy_closed"
+    },
+    {
+      "key": "point_right",
+      "label": "指引方向",
+      "expression": "playful"
+    },
+    {
+      "key": "amazed_look_up",
+      "label": "驚喜抬頭",
+      "expression": "astonished"
+    },
+    {
+      "key": "offer_ticket",
+      "label": "伸手邀請",
+      "expression": "pleased_wink"
+    },
+    {
+      "key": "peek",
+      "label": "探頭偷看",
+      "expression": "curious"
+    },
+    {
+      "key": "farewell",
+      "label": "道別",
+      "expression": "heartfelt"
+    }
+  ],
+  "detailHint": "點選標記，看看卡尼的造型小祕密",
+  "details": [
+    {
+      "key": "medallion",
+      "tag": "勳章",
+      "label": "星光勳章",
+      "desc": "胸前金框勳章，是領路小羊的身分象徵。"
+    },
+    {
+      "key": "ear",
+      "tag": "耳朵",
+      "label": "粉嫩耳朵",
+      "desc": "大大的粉色耳朵，聽得到每個人的歡呼。"
+    },
+    {
+      "key": "wool",
+      "tag": "羊毛",
+      "label": "蓬蓬羊毛",
+      "desc": "像棉花糖一樣蓬鬆的羊毛頭。"
+    },
+    {
+      "key": "cuff",
+      "tag": "袖口",
+      "label": "金邊袖口",
+      "desc": "禮服袖口滾上金邊，揮手時閃閃發亮。"
+    }
+  ]
+}
