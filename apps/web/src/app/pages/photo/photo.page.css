@@ -19,23 +19,3 @@ ion-content.dark {
   color: #251916;
   background: #f8cd80;
 }
-.sticker-handle:focus-visible,
-.sticker-handle:active {
-  outline: 2px dashed white;
-  outline-offset: -3px;
-  box-shadow: 0 0 0 1px #1c1716;
-}
-.frame-in {
-  animation: frame-in 220ms ease-out;
-}
-@keyframes frame-in {
-  from {
-    opacity: 0;
-    transform: translateX(var(--from, 0));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .frame-in {
-    animation: none;
-  }
-}

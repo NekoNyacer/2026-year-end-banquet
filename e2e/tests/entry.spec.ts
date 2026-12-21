@@ -7,28 +7,31 @@ test.describe('首頁入口', () => {
 
     await page.goto('/');
     await expect(page.getByRole('img', { name: /Dream Carnival 夢想嘉年華/ })).toBeVisible();
-    await page.getByPlaceholder('請輸入員工編號').fill('000001');
-    await page.getByRole('button', { name: '進入樂園' }).click();
+    const employeeId = page.getByRole('textbox', { name: '員工編號' });
+    const enter = page.getByRole('button', { name: '驗票入場' });
+    await employeeId.fill('000001');
+    await enter.click();
+    await expect(page.getByRole('alert')).toHaveText('請輸入 8 碼數字員工編號');
+    await employeeId.fill('０００００００１');
+    await enter.click();
     await expect(page).toHaveURL(/\/map$/);
+    await expect(page.getByText('目前登入的員編為 00000001')).toBeVisible();
 
     const facilities = page.getByRole('navigation', { name: '園區設施' });
-    for (const label of ['節目表', '桌菜菜單', '得獎名單', '吉祥物拍照']) {
+    for (const label of ['桌菜菜單', '得獎名單', '吉祥物拍照']) {
       await expect(facilities.getByRole('link', { name: label })).toBeVisible();
     }
-
-    // 賓果狀態：前端 → 遊戲後端 /status（CORS），取得到就不會是「目前未連線」
-    const bingo = page.getByRole('link', { name: /賓果大挑戰/ });
-    await expect(bingo).toBeVisible();
-    await expect(bingo.locator('.badge')).toHaveText(/未開放|等待中|進行中|已結束/);
+    await expect(page.locator('a.stage').getByText('節目表')).toBeVisible();
 
     const dock = page.getByRole('navigation', { name: '主要導覽' });
-    await dock.getByRole('link', { name: '節目' }).click();
+    await dock.getByRole('link', { name: '節目表', exact: true }).click();
     await expect(page).toHaveURL(/\/schedule$/);
     await expect(page.getByText('範例節目 A').first()).toBeVisible();
 
     await page.getByRole('navigation', { name: '主要導覽' }).getByRole('link', { name: '菜單' }).click();
     await expect(page).toHaveURL(/\/menu$/);
-    await expect(page.getByText(/範例菜色/).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: '桌菜菜單' })).toBeVisible();
+    await expect(page.getByRole('tabpanel').getByRole('listitem').first()).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -36,6 +39,20 @@ test.describe('首頁入口', () => {
   test('不存在的網址回到大門', async ({ page }) => {
     await page.goto('/no-such-page');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('button', { name: '進入樂園' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '驗票入場' })).toBeVisible();
+  });
+
+  test('主持人以 8 碼員工編號核對賓果卡', async ({ page }) => {
+    await page.goto('/verify');
+    const employeeId = page.getByRole('textbox', { name: '員工編號' });
+    const verify = page.getByRole('button', { name: '核對', exact: true });
+    await employeeId.fill('123456789');
+    await verify.click();
+    await expect(page.getByRole('alert')).toHaveText('請輸入 8 碼數字員工編號。');
+    await employeeId.fill('00000001');
+    await verify.click();
+    await expect(page.getByText('00000001', { exact: true })).toBeVisible();
+    await expect(page.getByText('第 42 桌')).toBeVisible();
+    await expect(page.locator('app-bingo-card')).toBeVisible();
   });
 });

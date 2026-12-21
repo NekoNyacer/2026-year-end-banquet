@@ -25,6 +25,7 @@ function load(name) {
 
 const isPosInt = (v) => Number.isInteger(v) && v > 0;
 const isStr = (v) => typeof v === 'string' && v.trim() !== '';
+const isEmpId = (v) => typeof v === 'string' && /^\d{8}$/.test(v);
 
 // --- roster.json -------------------------------------------------------
 const roster = load('roster.json');
@@ -37,9 +38,8 @@ if (roster) {
   const seatKeys = new Set();
   (roster.employees ?? []).forEach((e, i) => {
     const at = `employees[${i}]`;
-    if (!isStr(e?.id)) return err(f, `${at}.id 必須是非空字串（員工編號要用字串，保留前導零）`);
-    const id = e.id.replace(/\s+/g, '').toUpperCase();
-    if (id !== e.id) err(f, `${at}.id「${e.id}」含空白或小寫，請改成「${id}」`);
+    if (!isEmpId(e?.id)) return err(f, `${at}.id 必須是 8 碼數字字串（保留前導零）`);
+    const id = e.id;
     if (rosterIds.has(id)) err(f, `員工編號重複：${id}`);
     rosterIds.add(id);
     if (!isPosInt(e.table)) return err(f, `${at}（${e.id}）table 必須是正整數`);
@@ -96,8 +96,9 @@ if (winners) {
     if (!Array.isArray(b?.rows)) return err(f, `${at}.rows 必須是陣列`);
     b.rows.forEach((r, j) => {
       winnerRows++;
-      if (!isStr(r?.prize) || !isStr(r?.name) || !isStr(r?.empId)) return err(f, `${at}.rows[${j}] 需要 prize、name、empId 三個非空字串`);
-      if (rosterIds.size && !rosterIds.has(r.empId.replace(/\s+/g, '').toUpperCase())) warn(f, `${b.title}：${r.name} 的員工編號 ${r.empId} 不在名冊裡`);
+      if (!isStr(r?.prize) || !isStr(r?.name)) return err(f, `${at}.rows[${j}] 需要 prize、name 兩個非空字串`);
+      if (!isEmpId(r?.empId)) return err(f, `${at}.rows[${j}].empId 必須是 8 碼數字字串（保留前導零）`);
+      if (rosterIds.size && !rosterIds.has(r.empId)) warn(f, `${b.title}：${r.name} 的員工編號 ${r.empId} 不在名冊裡`);
     });
   });
 }

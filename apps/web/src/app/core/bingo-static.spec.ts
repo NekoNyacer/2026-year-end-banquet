@@ -4,17 +4,16 @@ import { buildRoster, lookupSeat, normalizeEmpId } from './roster';
 
 describe('cardFor（員工編號 → 賓果卡）', () => {
   it('同一個編號、同一個 salt 永遠是同一張卡', () => {
-    expect(cardFor('000001', 's')).toEqual(cardFor('000001', 's'));
+    expect(cardFor('00000001', 's')).toEqual(cardFor('00000001', 's'));
   });
 
-  it('編號正規化後相同就是同一張（全形、空白、大小寫）', () => {
-    expect(cardFor(' ａ００１ ', 's')).toEqual(cardFor('A001', 's'));
-    expect(cardFor('a001', 's')).toEqual(cardFor('A001', 's'));
+  it('8 碼編號正規化後相同就是同一張（全形、空白）', () => {
+    expect(cardFor(' ００００ ０００１ ', 's')).toEqual(cardFor('00000001', 's'));
   });
 
   it('不同編號、不同 salt 會是不同的卡', () => {
-    expect(cardFor('000001', 's')).not.toEqual(cardFor('000002', 's'));
-    expect(cardFor('000001', 's1')).not.toEqual(cardFor('000001', 's2'));
+    expect(cardFor('00000001', 's')).not.toEqual(cardFor('00000002', 's'));
+    expect(cardFor('00000001', 's1')).not.toEqual(cardFor('00000001', 's2'));
   });
 
   it('每張卡：25 格、中央免費、每欄號碼在範圍內且不重複', () => {
@@ -78,7 +77,7 @@ describe('roster', () => {
     seatsPerTable: 8,
     employees: [
       { id: '000001', table: 3 },
-      { id: 'a002', table: 4 },
+      { id: '00000002', table: 4 },
       { id: '', table: 1 },
       { id: '000009', table: 0 },
       null,
@@ -88,12 +87,12 @@ describe('roster', () => {
   it('壞資料列略過，其餘照常查詢', () => {
     expect(roster.doc.employees).toHaveLength(2);
     expect(roster.doc.seatsPerTable).toBe(8);
-    expect(lookupSeat(roster, '000001')).toEqual({ table: 3 });
+    expect(lookupSeat(roster, '00000001')).toEqual({ table: 3 });
   });
 
   it('查詢會先正規化，前導零不能省', () => {
-    expect(lookupSeat(roster, ' Ａ００２ ')).toEqual({ table: 4 });
+    expect(lookupSeat(roster, ' ００００ ０００２ ')).toEqual({ table: 4 });
     expect(lookupSeat(roster, '1')).toBeNull();
-    expect(normalizeEmpId('　ab 12 ')).toBe('AB12');
+    expect(normalizeEmpId('　００００ ０００２ ')).toBe('00000002');
   });
 });

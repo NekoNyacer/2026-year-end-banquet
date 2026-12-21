@@ -1,17 +1,24 @@
 import { expect, test } from '@playwright/test';
 
-// Firebase 尚未設定，前端讀 assets/mock/winners.json（示範資料）；以 page.route 模擬網路失敗
-const MOCK = '**/assets/mock/winners.json';
+// 以 page.route 模擬已發布名單載入失敗
+const MOCK = '**/assets/content/winners.json';
 const COOLDOWN_MS = 3100;
 
 test.describe('得獎名單', () => {
   test('示範資料、搜尋（姓名／員工編號）、獎項篩選', async ({ page }) => {
     await page.goto('/winners');
-    await expect(page.getByRole('note').filter({ hasText: '示範資料' })).toBeVisible();
     await expect(page.getByText('範例姓名 A')).toBeVisible();
 
+    const select = page.locator('ion-select[label="獎項類型"]');
+    const dialog = page.getByRole('alertdialog');
+    await expect(select.locator('[part="text"]')).toHaveText('頭獎');
+    await select.click();
+    await expect(dialog.getByRole('radio', { name: '全部' })).toHaveCount(0);
+    await dialog.getByRole('radio', { name: '二獎' }).click();
+    await dialog.getByRole('button', { name: '確定' }).click();
+
     const search = page.getByRole('searchbox', { name: '搜尋姓名或員工編號' });
-    await search.fill('000123');
+    await search.fill('00000123');
     await expect(page.getByText('範例姓名 C')).toBeVisible();
     await expect(page.getByText('範例姓名 A')).toBeHidden();
 
@@ -19,9 +26,52 @@ test.describe('得獎名單', () => {
     await expect(page.getByText('找不到符合的名字或員工編號')).toBeVisible();
 
     await search.fill('');
-    await page.getByRole('group', { name: '依獎項篩選' }).getByRole('button', { name: '頭獎' }).click();
+    await select.click();
+    await dialog.getByRole('radio', { name: '頭獎' }).click();
+    await dialog.getByRole('button', { name: '確定' }).click();
     await expect(page.getByText('範例姓名 A')).toBeVisible();
     await expect(page.getByText('範例姓名 B')).toBeHidden();
+
+    await expect(page.getByRole('navigation', { name: '得獎名單分頁' })).toBeHidden();
+  });
+
+  test('大量得獎名單依獎項分頁，搜尋時回到第一頁', async ({ page }) => {
+    const rows = Array.from({ length: 41 }, (_, index) => ({
+      prize: '頭獎',
+      name: `得獎人 ${index + 1}`,
+      empId: String(index + 1).padStart(8, '0'),
+    }));
+    await page.route(MOCK, (route) => route.fulfill({
+      json: {
+        batches: [
+          { batchId: 'old', title: '第 1 批', rows: rows.slice(15) },
+          { batchId: 'new', title: '第 2 批', rows: rows.slice(0, 15) },
+        ],
+      },
+    }));
+    await page.goto('/winners');
+
+    const pagination = page.getByRole('navigation', { name: '得獎名單分頁' });
+    const previous = pagination.getByRole('button', { name: '上一頁' });
+    const next = pagination.getByRole('button', { name: '下一頁' });
+    await expect(pagination).toContainText('第 1 頁，共 3 頁');
+    await expect(previous).toBeDisabled();
+    await expect(page.getByText('得獎人 20', { exact: true })).toBeVisible();
+    await expect(page.getByText('得獎人 21', { exact: true })).toBeHidden();
+
+    await next.click();
+    await next.click();
+    await expect(next).toBeDisabled();
+    await expect(page.getByText('得獎人 41', { exact: true })).toBeVisible();
+    await previous.click();
+    await expect(pagination).toContainText('第 2 頁，共 3 頁');
+
+    const search = page.getByRole('searchbox', { name: '搜尋姓名或員工編號' });
+    await search.fill('00000041');
+    await expect(page.getByText('得獎人 41', { exact: true })).toBeVisible();
+    await expect(pagination).toBeHidden();
+    await search.clear();
+    await expect(pagination).toContainText('第 1 頁，共 3 頁');
   });
 
   test('更新失敗：保留上次的名單並提示，網路恢復後重試成功', async ({ page }) => {

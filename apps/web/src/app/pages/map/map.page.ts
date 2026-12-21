@@ -125,13 +125,10 @@ interface Tile {
 
         <p class="text-center text-sm font-bold text-muted">
           @if (identity.empId(); as id) {
-            員工編號 {{ id }}
-            @if (identity.seat(); as s) {
-              ・第 {{ s.table }} 桌
-            }
+            目前登入的員編為 {{ id }}
             ・<a class="underline underline-offset-2" routerLink="/" routerDirection="root">更換</a>
           } @else {
-            <a class="underline underline-offset-2" routerLink="/" routerDirection="root">輸入員工編號</a>，取得賓果卡與座位
+            <a class="underline underline-offset-2" routerLink="/" routerDirection="root">輸入員工編號</a>，取得座位
           }
         </p>
 

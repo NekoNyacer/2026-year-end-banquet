@@ -5,7 +5,6 @@ import { IonRouterLinkWithHref } from '@ionic/angular';
 /** 深藍放射光頁首（照周邊提案）：膠囊小標、標題、右側插圖、閃爍星星、底邊彩旗；可選返回鈕 */
 @Component({
   selector: 'app-page-header',
-  imports: [RouterLink, IonRouterLinkWithHref],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="ph carnival-sky flex items-center justify-between gap-3">

@@ -3,6 +3,7 @@ import {
   Component,
   OnDestroy,
   computed,
+  linkedSignal,
   signal,
 } from "@angular/core";
 import { FormsModule } from "@angular/forms";
@@ -11,6 +12,8 @@ import {
   IonHeader,
   IonRefresher,
   IonRefresherContent,
+  IonSelect,
+  IonSelectOption,
 } from "@ionic/angular";
 import { readJson, writeJson } from "../../core/storage";
 import { taipeiTime } from "../../core/time";
@@ -30,6 +33,7 @@ interface Cached {
 
 const CACHE_KEY = "winners.v1";
 const COOLDOWN_MS = 3000;
+const PAGE_SIZE = 20;
 /** 進頁時若快取比這個舊（或沒有快取）才自動讀取一次，其餘靠使用者按「更新名單」 */
 const AUTO_FETCH_IF_OLDER_MS = 60_000;
 
@@ -45,6 +49,8 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
     IonRefresherContent,
     FormsModule,
     PageHeader,
+    IonSelect,
+    IonSelectOption,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -74,12 +80,6 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
                 尚未取得名單
               }
             </p>
-            <p class="text-sm text-muted">
-              @if (cache()?.doc?.publishedAtMs; as p) {
-                資料發布 {{ time(p) }}・
-              }
-              下拉也可更新
-            </p>
           </div>
           <button
             type="button"
@@ -95,7 +95,7 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
         </section>
 
         <div role="note" class="alert alert-info alert-soft text-[15px]">
-          提醒：此為AI彙整資訊，若有出入敬請見諒。正式得獎資訊請以C_TEAM公告為準。
+          此為AI彙整資訊，若有出入敬請見諒。正式得獎資訊請以C_TEAM公告為準。
         </div>
 
         @if (error()) {
@@ -143,40 +143,30 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
               aria-label="搜尋姓名或員工編號"
             />
           </label>
-
-          <div
-            class="flex flex-wrap gap-2"
-            role="group"
-            aria-label="依獎項篩選"
-          >
-            @for (p of prizes(); track p) {
-              <button
-                type="button"
-                class="btn btn-sm h-9 min-h-9 rounded-full px-4 text-[15px]"
-                [class.btn-neutral]="prize() === p"
-                [class.bg-base-100]="prize() !== p"
-                [attr.aria-pressed]="prize() === p"
-                (click)="prize.set(p)"
-              >
-                {{ p || "全部" }}
-              </button>
-            }
-          </div>
+          @if (prizes().length) {
+            <ion-select
+              class="input w-full cursor-pointer bg-base-100 text-base [&::part(label)]:text-muted"
+              label="獎項類型"
+              justify="space-between"
+              cancelText="取消"
+              okText="確定"
+              [value]="prize()"
+              (ionChange)="prize.set($event.detail.value)"
+            >
+              @for (p of prizes(); track p) {
+                <ion-select-option [value]="p">{{ p }}</ion-select-option>
+              }
+            </ion-select>
+          }
 
           <section
             class="card card-border card-line bg-base-100 px-4 py-3"
             [class.opacity-60]="error()"
             aria-live="polite"
           >
-            @for (b of batches(); track b.batchId; let first = $first) {
-              <h2 class="text-sm font-bold text-muted" [class.mt-4]="!first">
-                {{ b.title }}
-                @if (b.publishedAtMs) {
-                  ・{{ time(b.publishedAtMs) }} 發布
-                }
-              </h2>
+            @if (pageRows().length) {
               <ul>
-                @for (r of b.rows; track $index; let i = $index) {
+                @for (r of pageRows(); track $index; let i = $index) {
                   <li
                     class="flex items-center gap-3 py-2.5"
                     [class.border-t]="i > 0"
@@ -201,7 +191,7 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
                   </li>
                 }
               </ul>
-            } @empty {
+            } @else {
               <p class="py-6 text-center text-muted">
                 {{
                   hasFilter()
@@ -211,6 +201,33 @@ const AUTO_FETCH_IF_OLDER_MS = 60_000;
               </p>
             }
           </section>
+
+          @if (pageCount() > 1) {
+            <nav
+              class="flex flex-wrap items-center justify-center gap-2 sm:gap-3"
+              aria-label="得獎名單分頁"
+            >
+              <button
+                type="button"
+                class="btn btn-outline btn-neutral bg-base-100 px-3 text-base sm:px-5"
+                [disabled]="page() === 1"
+                (click)="page.set(page() - 1)"
+              >
+                上一頁
+              </button>
+              <span class="whitespace-nowrap text-sm tabular-nums text-muted" aria-live="polite">
+                第 {{ page() }} 頁，共 {{ pageCount() }} 頁
+              </span>
+              <button
+                type="button"
+                class="btn btn-outline btn-neutral bg-base-100 px-3 text-base sm:px-5"
+                [disabled]="page() === pageCount()"
+                (click)="page.set(page() + 1)"
+              >
+                下一頁
+              </button>
+            </nav>
+          }
         } @else if (loading()) {
           <div class="flex justify-center py-10">
             <span class="loading loading-dots loading-lg text-secondary"></span>
@@ -228,18 +245,34 @@ export class WinnersPage implements OnDestroy {
   protected readonly error = signal(false);
   protected readonly coolingDown = signal(false);
   protected readonly query = signal("");
-  protected readonly prize = signal("");
   private cooldownTimer: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly prizes = computed(() => [
-    "",
-    ...prizeOptions(
-      this.cache()?.doc ?? { version: 0, publishedAtMs: null, batches: [] },
-    ),
-  ]);
-  protected readonly batches = computed(() => {
+  protected readonly prizes = computed(() => {
+    const doc = this.cache()?.doc;
+    return doc ? prizeOptions(doc) : [];
+  });
+  protected readonly prize = linkedSignal<string[], string>({
+    source: this.prizes,
+    computation: (prizes, previous) =>
+      previous && prizes.includes(previous.value) ? previous.value : (prizes[0] ?? ""),
+  });
+  private readonly rows = computed(() => {
     const c = this.cache();
-    return c ? filterWinners(c.doc, this.query(), this.prize()) : [];
+    const prize = this.prize();
+    return c && prize
+      ? filterWinners(c.doc, this.query(), prize).flatMap((batch) => batch.rows)
+      : [];
+  });
+  protected readonly page = linkedSignal({
+    source: this.rows,
+    computation: () => 1,
+  });
+  protected readonly pageCount = computed(() =>
+    Math.ceil(this.rows().length / PAGE_SIZE),
+  );
+  protected readonly pageRows = computed(() => {
+    const start = (this.page() - 1) * PAGE_SIZE;
+    return this.rows().slice(start, start + PAGE_SIZE);
   });
   protected readonly hasFilter = computed(
     () => this.query().trim() !== "" || this.prize() !== "",

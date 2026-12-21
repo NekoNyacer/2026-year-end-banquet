@@ -11,6 +11,9 @@ export interface PhotoFace extends PhotoPoint {
   width: number;
   height: number;
   angle: number;
+  /** 眼線高度與鼻尖偏移量，使用以臉為原點、校正傾斜後的座標。 */
+  eyeY: number;
+  turn: number;
   outline: readonly PhotoPoint[];
   head?: HeadCoverage;
 }
@@ -78,7 +81,18 @@ export class PhotoFaceDetector {
     const bottom = Math.max(...vertical);
     const x = (left + right) / 2;
     const y = (top + bottom) / 2;
-    return { x: x * cos - y * sin, y: x * sin + y * cos, width: right - left, height: bottom - top, angle, outline };
+    const eye = {
+      x: (leftOuter.x + leftInner.x + rightInner.x + rightOuter.x) / 4,
+      y: (leftOuter.y + leftInner.y + rightInner.y + rightOuter.y) / 4,
+    };
+    const nose = point(1);
+    const width = right - left;
+    const noseOffset = (nose.x - eye.x) * cos + (nose.y - eye.y) * sin;
+    const turn = Math.max(-1, Math.min(1, noseOffset / (width * 0.26)));
+    return {
+      x: x * cos - y * sin, y: x * sin + y * cos,
+      width, height: bottom - top, angle, eyeY: eye.y * cos - eye.x * sin - y, turn, outline,
+    };
   }
 
   close(): void {

@@ -96,11 +96,11 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
             </button>
           </div>
-          <p class="caption" aria-live="polite">
+          <!-- <p class="caption" aria-live="polite">
             {{ it.label }}<span class="counter">{{ (index() + 1).toString().padStart(2, '0') }} / {{ list().length.toString().padStart(2, '0') }}</span>
-          </p>
+          </p> -->
           @if (viewerState() === 'error') {
-            <p class="note3d">這支手機無法顯示 3D，先看算圖</p>
+            <p class="note3d">這支手機不支援3D顯示。</p>
           }
         }
 
@@ -127,7 +127,7 @@
 
       <!-- 造型細節 -->
       <section id="kani-panel-style" role="tabpanel" aria-labelledby="kani-tab-style" class="panel style" [hidden]="tab() !== 'style'">
-        <p class="hint">{{ d.detailHint }}</p>
+        <!-- <p class="hint">{{ d.detailHint }}</p> -->
 
         <div #detailStage class="stage">
           <img
@@ -182,16 +182,15 @@
 
         @if (palette().length) {
           <div class="palette" [class.open]="paletteOpen()">
-            <button type="button" class="palette-row" [attr.aria-expanded]="paletteOpen()" aria-controls="kani-swatches" (click)="paletteOpen.set(!paletteOpen())">
-              角色配色
-              <span class="dots" aria-hidden="true">
+            <!-- <button type="button" class="palette-row" [attr.aria-expanded]="paletteOpen()" aria-controls="kani-swatches" (click)="paletteOpen.set(!paletteOpen())"> -->
+              <!-- 角色配色 -->
+              <!-- <span class="dots" aria-hidden="true">
                 @for (s of palette(); track s.hex) {
                   <i [style.background]="s.hex"></i>
                 }
               </span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-            </button>
-            @if (paletteOpen()) {
+            </button> -->
               <ul id="kani-swatches" class="swatches">
                 @for (s of palette(); track s.hex) {
                   <li>
@@ -201,7 +200,6 @@
                   </li>
                 }
               </ul>
-            }
           </div>
         }
       </section>

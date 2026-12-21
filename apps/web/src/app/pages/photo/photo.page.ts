@@ -1,48 +1,21 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, computed, effect, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, afterNextRender, effect, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonContent, IonRouterLinkWithHref } from '@ionic/angular';
 import { environment } from '../../../environments/environment';
-import { loadPhotoImage, rasterizeFrame } from '../../core/frame-image';
+import { loadPhotoImage } from '../../core/frame-image';
 import { PhotoFaceDetector, type PhotoFace } from '../../core/photo-faces';
-import { PhotoFrameClearance } from '../../core/photo-frame-clearance';
-import { SheepHoodRenderer, type SheepHoodStyle } from '../../core/sheep-hood';
+import { SheepHoodRenderer } from '../../core/sheep-hood';
 import {
   SHARE_NOTICE,
   clampTransform,
   coverTransform,
   limitLongSide,
-  swipeStep,
-  wrapIndex,
   zoomAt,
   type PhotoTransform,
   type Size,
 } from '../../core/photo';
 
-interface FrameDef {
-  id: string;
-  name: string;
-  src: string;
-  output: { w: number; h: number };
-  stickers?: StickerDef[];
-}
-
-interface StickerDef {
-  name: string;
-  src: string;
-  x: number;
-  y: number;
-  w: number;
-}
-
-interface FrameArt {
-  frameId: string;
-  layer: HTMLCanvasElement;
-  clearance: PhotoFrameClearance;
-  stickers: Array<Omit<StickerDef, 'src'> & { image: HTMLImageElement; h: number }>;
-}
-
-type Point = { x: number; y: number };
 type Stage = 'camera' | 'edit';
 type Source = ImageBitmap | HTMLCanvasElement;
 
@@ -50,36 +23,21 @@ const MAX_SOURCE_LONG = 2400;
 const JPEG_QUALITY = 0.9;
 const LIVE_HOOD_LONG_SIDE = 900;
 const LIVE_HOOD_INTERVAL = 125;
-const HOOD_SRC: Record<SheepHoodStyle, string> = {
-  flat: 'assets/frames/sheep-hood-fill.png',
-  '3d': 'assets/frames/sheep-hood-3d.png',
-};
+const OUT_SIZE: Size = { w: 1080, h: 1440 };
+const HOOD_SRC = 'assets/frames/sheep-hood-3d.png';
 
 /**
  * 吉祥物相框拍照（規格 §5.7、§5.8）：純前端 canvas 合成，全程不上傳。
  * 相機預覽可鏡像，輸出不鏡像；相機不可用時改用選擇相片。
- * 相框（PNG 或 SVG）可左右滑動切換：相機畫面直接滑預覽；編輯畫面一指拖曳是移動相片，改滑相框列。
  */
 @Component({
   selector: 'app-photo-page',
   imports: [IonContent, RouterLink, IonRouterLinkWithHref, NgTemplateOutlet],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './photo.page.html',
   styleUrl: './photo.page.css',
 })
 export class PhotoPage implements OnDestroy {
   protected readonly stage = signal<Stage>('camera');
-  protected readonly frames = signal<FrameDef[]>([]);
-  protected readonly frameIndex = signal(0);
-  protected readonly frame = computed(() => this.frames()[this.frameIndex()] ?? null);
-  /** 只有目前這一個（供 @for 以 id 追蹤，換相框時重播滑入動畫） */
-  protected readonly shown = computed(() => {
-    const f = this.frame();
-    return f ? [f] : [];
-  });
-  /** 新相框從哪一側滑入（單位 px）：往左滑→下一個→從右邊進來 */
-  private readonly slideDir = signal<-1 | 1>(1);
-  protected readonly slideFrom = computed(() => this.slideDir() * 40);
   protected readonly facing = signal<'user' | 'environment'>('user');
   protected readonly camReady = signal(false);
   protected readonly camError = signal('');
@@ -90,10 +48,9 @@ export class PhotoPage implements OnDestroy {
   protected readonly shareEnabled = environment.features.photoShare && !!environment.photoShareUrl;
   protected readonly notice = SHARE_NOTICE;
   protected readonly hoodEnabled = signal(true);
-  protected readonly hoodStyle = signal<SheepHoodStyle>('flat');
   protected readonly faceStatus = signal<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
   protected readonly photoFaces = signal<PhotoFace[]>([]);
-  private readonly hoods = signal<Record<SheepHoodStyle, HTMLImageElement> | null>(null);
+  private readonly hood = signal<HTMLImageElement | null>(null);
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly liveHoods = viewChild<ElementRef<HTMLCanvasElement>>('liveHoods');
@@ -104,47 +61,14 @@ export class PhotoPage implements OnDestroy {
   private editRevision = 0;
   private readonly source = signal<Source | null>(null);
   private faceDetector?: Promise<PhotoFaceDetector>;
-  private hoodImages?: Promise<Record<SheepHoodStyle, HTMLImageElement>>;
+  private hoodImage?: Promise<HTMLImageElement>;
   private readonly hoodRenderer = new SheepHoodRenderer();
-  private readonly loadingFrames = signal(true);
-  private readonly art = signal<FrameArt | null>(null);
-  private readonly frameArt = computed(() => {
-    const art = this.art();
-    return art?.frameId === this.frame()?.id ? art : null;
-  });
-  protected readonly framePending = computed(() => this.loadingFrames() || (!!this.frame() && !this.frameArt()));
-  private readonly stickerPositions = signal<ReadonlyMap<string, Point>>(new Map());
-  protected readonly placedStickers = computed(() => {
-    const art = this.frameArt();
-    if (!art) return [];
-    const positions = this.stickerPositions();
-    return art.stickers.map((sticker, i) => ({ ...sticker, ...positions.get(`${art.frameId}/${i}`) }));
-  });
-  private stickerDrag: { index: number; pointerId: number; start: Point; position: Point } | null = null;
-  private swipeFrom: { id: number; x: number; y: number } | null = null;
   private readonly transform = signal<PhotoTransform>({ scale: 1, x: 0, y: 0 });
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
 
-  private readonly outSize = computed<Size>(() => {
-    const f = this.frame();
-    return f ? { w: f.output.w, h: f.output.h } : { w: 1080, h: 1440 };
-  });
-
   constructor() {
-    void this.loadFrames();
     afterNextRender(() => void this.startCamera());
-    effect((onCleanup) => {
-      const frame = this.frame();
-      if (!frame) return;
-      let active = true;
-      onCleanup(() => { active = false; });
-      void this.loadArt(frame).then((art) => {
-        if (active) this.art.set(art);
-      }).catch(() => {
-        if (active) this.removeFrame(frame);
-      });
-    });
     effect((onCleanup) => {
       const canvas = this.editor()?.nativeElement;
       if (!canvas) return;
@@ -172,70 +96,6 @@ export class PhotoPage implements OnDestroy {
     this.releaseSource();
     void this.faceDetector?.then((detector) => detector.close(), () => undefined);
     this.revokeResult();
-  }
-
-  /* ───────────── 相框 ───────────── */
-
-  private async loadFrames(): Promise<void> {
-    try {
-      const res = await fetch('assets/frames/frames.json', { cache: 'no-cache' });
-      if (!res.ok) return;
-      const cfg = (await res.json()) as { frames: FrameDef[] };
-      const first = cfg.frames[0];
-      if (!first) return;
-      // 預覽與編輯區的比例是固定的，只收和第一個相框同輸出尺寸的
-      const list = cfg.frames.filter((f) => f.output.w === first.output.w && f.output.h === first.output.h);
-      this.frames.set(list);
-    } catch {
-      /* 沒有相框也能拍照 */
-    } finally {
-      this.loadingFrames.set(false);
-    }
-  }
-
-  private async loadArt(frame: FrameDef): Promise<FrameArt> {
-    const [layer, stickers] = await Promise.all([
-      rasterizeFrame(frame.src, frame.output),
-      Promise.all((frame.stickers ?? []).map(async ({ src, ...sticker }) => {
-        const image = await loadPhotoImage(src);
-        const h = sticker.w * frame.output.w / frame.output.h * image.naturalHeight / image.naturalWidth;
-        return { ...sticker, image, h };
-      })),
-    ]);
-    return { frameId: frame.id, layer, clearance: new PhotoFrameClearance(layer), stickers };
-  }
-
-  private removeFrame(frame: FrameDef): void {
-    const remaining = this.frames().filter((item) => item.id !== frame.id);
-    this.frameIndex.set(Math.min(this.frameIndex(), Math.max(remaining.length - 1, 0)));
-    this.frames.set(remaining);
-  }
-
-  /** 切換相框（+1 下一個、-1 上一個，循環） */
-  protected stepFrame(step: -1 | 1): void {
-    const n = this.frames().length;
-    if (n < 2) return;
-    this.slideDir.set(step);
-    this.stopSticker();
-    this.frameIndex.update((i) => wrapIndex(i + step, n));
-    if (this.stage() === 'edit') this.invalidateResult();
-  }
-
-  protected swipeStart(ev: PointerEvent): void {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    this.swipeFrom = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
-  }
-
-  protected swipeEnd(ev: PointerEvent): void {
-    const from = this.swipeFrom;
-    this.swipeFrom = null;
-    if (!from || from.id !== ev.pointerId) return;
-    const step = swipeStep(ev.clientX - from.x, ev.clientY - from.y);
-    if (step) this.stepFrame(step);
-  }
-
-  protected swipeCancel(): void {
-    this.swipeFrom = null;
   }
 
   /* ───────────── 相機 ───────────── */
@@ -333,8 +193,7 @@ export class PhotoPage implements OnDestroy {
     this.invalidateResult();
     this.photoFaces.set([]);
     this.faceStatus.set(this.hoodEnabled() ? 'loading' : 'idle');
-    this.stickerPositions.set(new Map());
-    this.transform.set(coverTransform({ w: src.width, h: src.height }, this.outSize()));
+    this.transform.set(coverTransform({ w: src.width, h: src.height }, OUT_SIZE));
     this.stage.set('edit');
   }
 
@@ -351,8 +210,6 @@ export class PhotoPage implements OnDestroy {
     this.invalidateResult();
     this.pointers.clear();
     this.pinchDist = 0;
-    this.stopSticker();
-    this.stickerPositions.set(new Map());
     setTimeout(() => {
       if (request === this.sourceRequest) void this.startCamera();
     });
@@ -360,9 +217,10 @@ export class PhotoPage implements OnDestroy {
 
   /* ───────────── 小羊頭套 ───────────── */
 
-  protected setHood(style: SheepHoodStyle | null): void {
-    this.hoodEnabled.set(style !== null);
-    if (style) this.hoodStyle.set(style);
+  protected setHood(enabled: boolean): void {
+    if (this.hoodEnabled() === enabled) return;
+    this.hoodEnabled.set(enabled);
+    this.faceStatus.set(enabled && this.stage() === 'edit' ? 'loading' : 'idle');
     this.invalidateResult();
   }
 
@@ -392,10 +250,8 @@ export class PhotoPage implements OnDestroy {
       this.faceDetector = undefined;
       throw error;
     });
-    this.hoodImages ??= Promise.all([loadPhotoImage(HOOD_SRC.flat), loadPhotoImage(HOOD_SRC['3d'])])
-      .then(([flat, d3]) => ({ flat, '3d': d3 }))
-      .catch((error) => {
-      this.hoodImages = undefined;
+    this.hoodImage ??= loadPhotoImage(HOOD_SRC).catch((error) => {
+      this.hoodImage = undefined;
       throw error;
     });
     const unavailable = () => {
@@ -404,9 +260,9 @@ export class PhotoPage implements OnDestroy {
       clearLive();
       this.faceStatus.set('unavailable');
     };
-    void Promise.all([this.faceDetector, this.hoodImages]).then(([detector, hoods]) => {
+    void Promise.all([this.faceDetector, this.hoodImage]).then(([detector, hood]) => {
       if (!active) return;
-      this.hoods.set(hoods);
+      this.hood.set(hood);
       if (photo) {
         this.photoFaces.set(detector.detect(photo, { w: photo.width, h: photo.height }));
       } else if (video && canvas) {
@@ -417,7 +273,7 @@ export class PhotoPage implements OnDestroy {
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime && video.videoWidth) {
               lastVideoTime = video.currentTime;
               const size = { w: video.videoWidth, h: video.videoHeight };
-              this.drawLiveHoods(canvas, hoods, detector.detect(video, size), size);
+              this.drawLiveHoods(canvas, hood, detector.detect(video, size), size);
             }
           } catch {
             unavailable();
@@ -433,8 +289,8 @@ export class PhotoPage implements OnDestroy {
     }).catch(unavailable);
   }
 
-  private drawLiveHoods(canvas: HTMLCanvasElement, hoods: Record<SheepHoodStyle, HTMLImageElement>, faces: PhotoFace[], video: Size): void {
-    const { w, h } = limitLongSide(this.outSize(), LIVE_HOOD_LONG_SIDE);
+  private drawLiveHoods(canvas: HTMLCanvasElement, hood: HTMLImageElement, faces: PhotoFace[], video: Size): void {
+    const { w, h } = limitLongSide(OUT_SIZE, LIVE_HOOD_LONG_SIDE);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -447,8 +303,7 @@ export class PhotoPage implements OnDestroy {
       ctx.translate(w, 0);
       ctx.scale(-1, 1);
     }
-    const style = this.hoodStyle();
-    this.hoodRenderer.draw(ctx, hoods[style], faces, coverTransform(video, { w, h }), this.frameArt()?.clearance, mirrored, style);
+    this.hoodRenderer.draw(ctx, hood, faces, coverTransform(video, { w, h }), undefined, mirrored, '3d');
     ctx.restore();
   }
 
@@ -457,13 +312,13 @@ export class PhotoPage implements OnDestroy {
   /** 螢幕座標 → 輸出畫布座標的比例 */
   private canvasScale(): number {
     const c = this.editor()?.nativeElement;
-    return c ? this.outSize().w / c.getBoundingClientRect().width : 1;
+    return c ? OUT_SIZE.w / c.getBoundingClientRect().width : 1;
   }
 
   private apply(t: PhotoTransform): void {
     const source = this.source();
     if (!source) return;
-    const next = clampTransform(t, { w: source.width, h: source.height }, this.outSize());
+    const next = clampTransform(t, { w: source.width, h: source.height }, OUT_SIZE);
     const current = this.transform();
     if (current.x === next.x && current.y === next.y && current.scale === next.scale) return;
     this.transform.set(next);
@@ -514,83 +369,19 @@ export class PhotoPage implements OnDestroy {
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 
-  protected startSticker(ev: PointerEvent, index: number): void {
-    const sticker = this.placedStickers()[index];
-    if (!sticker || this.stickerDrag || ev.button !== 0) return;
-    (ev.currentTarget as HTMLButtonElement).setPointerCapture(ev.pointerId);
-    this.stickerDrag = {
-      index,
-      pointerId: ev.pointerId,
-      start: { x: ev.clientX, y: ev.clientY },
-      position: { x: sticker.x, y: sticker.y },
-    };
-  }
-
-  protected dragSticker(ev: PointerEvent): void {
-    const drag = this.stickerDrag;
-    const rect = this.editor()?.nativeElement.getBoundingClientRect();
-    if (!drag || ev.pointerId !== drag.pointerId || !rect?.width || !rect.height) return;
-    this.moveSticker(drag.index, {
-      x: drag.position.x + (ev.clientX - drag.start.x) / rect.width,
-      y: drag.position.y + (ev.clientY - drag.start.y) / rect.height,
-    });
-  }
-
-  protected stopSticker(): void {
-    this.stickerDrag = null;
-  }
-
-  protected moveStickerWithKey(ev: KeyboardEvent, index: number): void {
-    const directions: Record<string, Point> = {
-      ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
-      ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
-    };
-    const move = directions[ev.key];
-    const sticker = this.placedStickers()[index];
-    if (!move || !sticker) return;
-    ev.preventDefault();
-    const step = ev.shiftKey ? 0.05 : 0.01;
-    this.moveSticker(index, { x: sticker.x + move.x * step, y: sticker.y + move.y * step });
-  }
-
-  private moveSticker(index: number, pos: Point): void {
-    const frame = this.frame();
-    const sticker = this.placedStickers()[index];
-    if (!frame || !sticker) return;
-    const x = Math.max(0, Math.min(1 - sticker.w, pos.x));
-    const y = Math.max(0, Math.min(1 - sticker.h, pos.y));
-    if (x === sticker.x && y === sticker.y) return;
-    this.stickerPositions.update((positions) => new Map(positions).set(`${frame.id}/${index}`, { x, y }));
-    this.invalidateResult();
-  }
-
-  protected resetStickers(): void {
-    const frame = this.frame();
-    if (!frame) return;
-    const prefix = `${frame.id}/`;
-    this.stickerPositions.update((positions) => new Map([...positions].filter(([key]) => !key.startsWith(prefix))));
-    this.invalidateResult();
-  }
-
   /* ───────────── 繪製與輸出 ───────────── */
 
   private compose(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    const out = this.outSize();
+    const out = OUT_SIZE;
     const k = w / out.w;
     const t = this.transform();
     ctx.fillStyle = '#3c4a6b';
     ctx.fillRect(0, 0, w, h);
     const source = this.source();
     if (source) ctx.drawImage(source, t.x * k, t.y * k, source.width * t.scale * k, source.height * t.scale * k);
-    const hoods = this.hoods();
-    if (hoods && this.hoodEnabled()) {
-      const style = this.hoodStyle();
-      this.hoodRenderer.draw(ctx, hoods[style], this.photoFaces(), { x: t.x * k, y: t.y * k, scale: t.scale * k }, this.frameArt()?.clearance, false, style);
-    }
-    const layer = this.frameArt()?.layer;
-    if (layer) ctx.drawImage(layer, 0, 0, w, h);
-    for (const sticker of this.placedStickers()) {
-      ctx.drawImage(sticker.image, sticker.x * w, sticker.y * h, sticker.w * w, sticker.h * h);
+    const hood = this.hood();
+    if (hood && this.hoodEnabled()) {
+      this.hoodRenderer.draw(ctx, hood, this.photoFaces(), { x: t.x * k, y: t.y * k, scale: t.scale * k }, undefined, false, '3d');
     }
   }
 
@@ -608,11 +399,11 @@ export class PhotoPage implements OnDestroy {
   }
 
   protected async save(): Promise<void> {
-    if (!this.source() || this.saving() || this.framePending() || this.faceStatus() === 'loading') return;
+    if (!this.source() || this.saving() || this.faceStatus() === 'loading') return;
     const revision = this.editRevision;
     this.saving.set(true);
     try {
-      const out = this.outSize();
+      const out = OUT_SIZE;
       const c = document.createElement('canvas');
       c.width = out.w;
       c.height = out.h;

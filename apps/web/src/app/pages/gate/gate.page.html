@@ -98,10 +98,10 @@
                 (ngModelChange)="empId.set($event); error.set('')"
                 [readonly]="phase() !== 'idle'"
                 autocomplete="off"
-                autocapitalize="characters"
+                inputmode="numeric"
                 spellcheck="false"
                 enterkeyhint="go"
-                placeholder="請輸入員工編號"
+                placeholder="請輸入 8 碼員工編號"
                 aria-describedby="gate-msg"
                 [attr.aria-invalid]="error() ? true : null"
               />

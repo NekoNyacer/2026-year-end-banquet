@@ -1,3 +1,5 @@
+import { readEmpId } from './roster';
+
 /**
  * 中獎名單資料模型（Firestore：winners_published/current，規格 §6）與純函式工具。
  * 員工編號一律當字串處理，保留前導零。
@@ -25,7 +27,23 @@ export interface WinnersDoc {
 export const EMPTY_WINNERS: WinnersDoc = { version: 0, publishedAtMs: null, batches: [] };
 
 /** 常見獎項的排序；其餘依第一次出現的順序排在後面 */
-const PRIZE_ORDER = ['特獎', '頭獎', '二獎', '三獎', '四獎', '五獎', '普獎'];
+const PRIZE_ORDER = [
+  '王志峰資深副總特別獎', 
+  '王志峰資深副總特別獎', 
+  '王堯德副總經理特別獎',
+  '杜昶穎副總經理特別獎',
+  '陳衍文副總經理特別獎',
+  '王富民副總經理特別獎',
+  '曹昌禮副總經理特別獎',
+  '蔡宗憲副董事長特別獎',
+  '蔡宗翰副董事長特別獎',
+  '頭獎','貳獎','參獎', 
+  '協理特別獎','肆獎','伍獎',
+  'ESG特別獎',
+  '數大就是美獎',
+  '量大就是賺獎',
+  '竟然還有獎',
+];
 
 /** 把 Firestore Timestamp、ISO 字串、數字或 {seconds} 轉成 epoch ms */
 export function toMillis(v: unknown): number | null {
@@ -59,7 +77,7 @@ export function normalizeWinners(raw: unknown): WinnersDoc {
       publishedAtMs: toMillis(o['publishedAt']),
       rows: rowsRaw.map((row) => {
         const x = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
-        return { prize: str(x['prize']).trim(), name: str(x['name']).trim(), empId: str(x['empId']).trim() };
+        return { prize: str(x['prize']).trim(), name: str(x['name']).trim(), empId: readEmpId(x['empId']) };
       }),
     };
   });

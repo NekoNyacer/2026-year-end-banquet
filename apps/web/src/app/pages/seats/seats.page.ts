@@ -50,7 +50,7 @@ function inkFor(hex: string): string {
         } @else if (identity.seat(); as s) {
           <section class="card card-border card-line bg-base-100 text-center" aria-live="polite">
             <div class="card-body items-center gap-0.5 py-5">
-              <p class="text-[15px] font-bold text-muted">員工編號 {{ identity.empId() }}</p>
+              <p class="text-[15px] font-bold text-muted">員編　{{ identity.empId() }}　的座位是...</p>
               <p class="text-[44px] leading-tight font-black text-primary">第 {{ s.table }} 桌</p>
               @if (myDept(); as d) {
                 <p class="flex items-center gap-1.5 text-[15px] font-bold">
@@ -210,9 +210,6 @@ function inkFor(hex: string): string {
                 </ol>
               </div>
             </section>
-          }
-          @if (v.note) {
-            <p class="fine-print">{{ v.note }}</p>
           }
         } @else {
           <div class="flex justify-center py-10"><span class="loading loading-dots loading-lg text-secondary"></span></div>

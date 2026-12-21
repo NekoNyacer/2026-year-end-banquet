@@ -37,7 +37,7 @@ describe('normalizeWinners', () => {
     expect(normalizeWinners(null).batches).toEqual([]);
     const d = normalizeWinners({ batches: [null, { rows: [null, { empId: 123 }] }] });
     expect(d.batches).toHaveLength(2);
-    expect(d.batches[1]!.rows[1]!.empId).toBe('123');
+    expect(d.batches[1]!.rows[1]!.empId).toBe('00000123');
   });
 
   it('toMillis 支援 Timestamp 物件', () => {
@@ -53,8 +53,8 @@ describe('搜尋與篩選', () => {
 
   it('依姓名或員工編號部分比對（含全形數字）', () => {
     expect(filterWinners(doc, '丙', '').flatMap((b) => b.rows.map((r) => r.name))).toEqual(['範例丙']);
-    expect(filterWinners(doc, '０００１', '').flatMap((b) => b.rows.map((r) => r.empId))).toEqual(['000123']);
-    expect(filterWinners(doc, '3317', '').flatMap((b) => b.rows.map((r) => r.empId))).toEqual(['003317']);
+    expect(filterWinners(doc, '００１２３', '').flatMap((b) => b.rows.map((r) => r.empId))).toEqual(['00000123']);
+    expect(filterWinners(doc, '3317', '').flatMap((b) => b.rows.map((r) => r.empId))).toEqual(['00003317']);
   });
 
   it('依獎項篩選並移除空批次', () => {

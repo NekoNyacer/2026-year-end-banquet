@@ -52,7 +52,7 @@ npm test                 # 前端與 shared/engine 單元測試
 npm run build:web        # 本機建置（正式用 --base-href /<repo 名稱>/，見 .github/workflows/pages.yml）
 ```
 
-- **模擬資料**：`roster.json` 是 `npm run sim:roster` 產生的 1,000 人（編號 000001～001000、每桌 10 人）；`bingo.json`、`winners.json` 的 `demo: true` 會讓頁面顯示「示範資料」提示。換成真實資料時把 `demo` 拿掉。
+- **模擬資料**：`roster.json` 是 `npm run sim:roster` 產生的 1,000 人（編號 00000001～00001000、每桌 10 人）。名冊和得獎名單的員工編號都使用 8 碼數字字串並保留前導零。`demo: true` 會讓頁面顯示「示範資料」提示，換成真實資料時將它移除。
 - 賓果卡的種子在 `environment.base.ts` 的 `cardSalt`；**活動開始後不要改**，不然大家的卡會全部重洗。
 - Git Bash 在 Windows 傳 `--base-href /xxx/` 會被轉成磁碟路徑，本機請加 `MSYS_NO_PATHCONV=1`。
 

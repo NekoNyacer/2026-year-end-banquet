@@ -28,12 +28,24 @@ export interface RosterIndex {
   byId: ReadonlyMap<string, Seat>;
 }
 
-/** 全形英數轉半形、去空白、轉大寫 */
+export const EMP_ID_LENGTH = 8;
+
+/** 全形數字轉半形並去除空白，保留前導零。 */
 export function normalizeEmpId(raw: string): string {
   return raw
-    .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/\s+/g, '')
-    .toUpperCase();
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/\s+/g, '');
+}
+
+export function isValidEmpId(id: string): boolean {
+  return id.length === EMP_ID_LENGTH && /^\d+$/.test(id);
+}
+
+/** 讀取舊資料時補齊前導零。新的輸入一律驗證完整 8 碼。 */
+export function readEmpId(raw: unknown): string {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
+  const id = normalizeEmpId(String(raw));
+  return id.length <= EMP_ID_LENGTH && /^\d+$/.test(id) ? id.padStart(EMP_ID_LENGTH, '0') : '';
 }
 
 const posInt = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
@@ -46,7 +58,7 @@ export function buildRoster(raw: unknown): RosterIndex {
   const employees: RosterEntry[] = [];
   for (const row of list) {
     const r = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
-    const id = typeof r['id'] === 'string' || typeof r['id'] === 'number' ? normalizeEmpId(String(r['id'])) : '';
+    const id = readEmpId(r['id']);
     const table = posInt(r['table']);
     if (!id || table === null) continue;
     byId.set(id, { table });
@@ -62,7 +74,7 @@ export function buildRoster(raw: unknown): RosterIndex {
   return { doc, byId };
 }
 
-/** 查座位；找不到回傳 null。輸入會先正規化（全形、空白、大小寫） */
+/** 查座位；輸入會先正規化，找不到回傳 null。 */
 export function lookupSeat(roster: RosterIndex, empId: string): Seat | null {
   return roster.byId.get(normalizeEmpId(empId)) ?? null;
 }

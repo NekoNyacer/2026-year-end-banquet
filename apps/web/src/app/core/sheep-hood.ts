@@ -39,7 +39,7 @@ export class SheepHoodRenderer {
       layer.translate(head.face.x, head.face.y);
       layer.rotate(head.face.angle);
       const shape = hoodShape(head);
-      for (const ear of placeEars(shape, transform, output, clearance, mirrored)) this.drawEar(layer, ear, shape, style);
+      for (const ear of placeEars(shape, heads, transform, output, clearance, mirrored, style)) this.drawEar(layer, ear, shape, style);
       layer.restore();
     }
     for (const head of heads) {
@@ -119,17 +119,26 @@ export class SheepHoodRenderer {
 
   /** 平面插畫羊耳：往外側、微微下垂的葉形，奶油白外圈、粉紅內耳、咖啡色細框。 */
   private drawEar(ctx: CanvasRenderingContext2D, ear: HoodEar, { face }: HoodShape, style: SheepHoodStyle): void {
-    const len = face.width * 0.62 * ear.scale;
-    const thick = face.width * 0.30 * ear.scale;
+    const { length, thickness } = EAR_PROPORTIONS[style];
+    const len = face.width * length * ear.scale;
+    const thick = face.width * thickness * ear.thicknessScale;
     ctx.save();
     ctx.translate(ear.x, ear.y);
     ctx.scale(ear.side, 1);
     ctx.rotate(ear.tilt);
     const leaf = (l: number, t: number, x0: number): Path2D => {
       const p = new Path2D();
-      p.moveTo(x0, -t / 2);
-      p.bezierCurveTo(x0 + l * 0.45, -t * 0.75, x0 + l * 0.9, -t * 0.35, x0 + l, 0);
-      p.bezierCurveTo(x0 + l * 0.9, t * 0.35, x0 + l * 0.45, t * 0.7, x0, t / 2);
+      if (style === '3d') {
+        // 依卡尼表情圖的近側耳輪：上緣延伸到圓耳尖，下緣呈飽滿的杯形。
+        p.moveTo(x0, -t * 0.32);
+        p.bezierCurveTo(x0 + l * 0.38, -t * 0.32, x0 + l * 0.73, -t * 0.72, x0 + l * 0.92, -t * 0.55);
+        p.bezierCurveTo(x0 + l * 1.06, -t * 0.42, x0 + l, -t * 0.03, x0 + l * 0.88, t * 0.20);
+        p.bezierCurveTo(x0 + l * 0.65, t * 0.61, x0 + l * 0.30, t * 0.62, x0, t * 0.39);
+      } else {
+        p.moveTo(x0, -t / 2);
+        p.bezierCurveTo(x0 + l * 0.45, -t * 0.75, x0 + l * 0.9, -t * 0.35, x0 + l, 0);
+        p.bezierCurveTo(x0 + l * 0.9, t * 0.35, x0 + l * 0.45, t * 0.7, x0, t / 2);
+      }
       p.closePath();
       return p;
     };
@@ -158,7 +167,8 @@ export class SheepHoodRenderer {
       inner.addColorStop(0, '#f08f98');
       inner.addColorStop(1, '#f7b9bb');
       ctx.fillStyle = inner;
-      ctx.fill(leaf(len * 0.68, thick * 0.52, thick * 0.12));
+      ctx.translate(0, -thick * 0.09);
+      ctx.fill(leaf(len * 0.78, thick * 0.68, thick * 0.05));
     }
     ctx.restore();
   }
@@ -184,11 +194,14 @@ interface HoodShape { face: PhotoFace; cx: number; cy: number; rx: number; ry: n
 function hoodShape({ face, profile }: FittedHead): HoodShape {
   const crown = profile[0].y;
   const chin = profile[profile.length - 1].y;
-  const half = Math.max(...profile.map((row) => Math.max(-row.left, row.right)));
+  const left = Math.min(...profile.map((row) => row.left));
+  const right = Math.max(...profile.map((row) => row.right));
   const top = Math.min(crown, -face.height * 0.72) - face.height * 0.06;
   const bottom = Math.max(chin, face.height * 0.5) + face.height * 0.16;
-  const rx = Math.max(half * 1.0, face.width * 0.74);
-  return { face, cx: 0, cy: (top + bottom) / 2, rx, ry: (bottom - top) / 2 };
+  // 髮量左右不同時跟著頭部移動，限制偏移量避免厚瀏海把頭套拉離臉。
+  const cx = Math.max(-face.width * 0.16, Math.min(face.width * 0.16, (left + right) / 2));
+  const rx = Math.max(cx - left, right - cx, face.width * 0.72);
+  return { face, cx, cy: (top + bottom) / 2, rx, ry: (bottom - top) / 2 };
 }
 
 /** 橢圓 + 沿邊一圈羊毛團（圓），grow 用來做外框。 */
@@ -208,31 +221,55 @@ function puffPath({ face, cx, cy, rx, ry }: HoodShape, grow: number): Path2D {
   return path;
 }
 
-/** 耳朵往上翹的角度（弧度，負值朝上）與耳根在頭套上的位置角。 */
-const EAR_TILT = -0.42;
-const EAR_ROOT = 0.55;
+// 卡尼 expr_happy.webp 的近側耳朵露出約半個臉寬。長度包含藏入羊毛的耳根。
+const EAR_PROPORTIONS = {
+  flat: { length: 0.62, thickness: 0.30, tilt: -0.42 },
+  '3d': { length: 0.88, thickness: 0.55, tilt: -0.10 },
+};
 
-interface HoodEar { x: number; y: number; side: -1 | 1; scale: number; tilt: number }
+interface HoodEar { x: number; y: number; side: -1 | 1; scale: number; thicknessScale: number; tilt: number }
 
-/** 耳朵掛在頭套上側兩邊；碰到相框裝飾或畫面邊緣就先改成更往上翹、再縮小，都放不下才省略（不藏到相框後面）。 */
+/** 耳朵掛在頭套上側兩邊；靠近畫面邊緣時先調整耳根與角度，再縮小。 */
 function placeEars(
-  shape: HoodShape, transform: PhotoTransform, output: { w: number; h: number },
-  clearance: PhotoFrameClearance | undefined, mirrored: boolean,
+  shape: HoodShape, heads: readonly FittedHead[], transform: PhotoTransform, output: { w: number; h: number },
+  clearance: PhotoFrameClearance | undefined, mirrored: boolean, style: SheepHoodStyle,
 ): HoodEar[] {
   const { face } = shape;
   const cos = Math.cos(face.angle), sin = Math.sin(face.angle);
   const toPhoto = (x: number, y: number) => ({ x: face.x + x * cos - y * sin, y: face.y + x * sin + y * cos });
   const ears: HoodEar[] = [];
+  const { length, thickness, tilt: baseTilt } = EAR_PROPORTIONS[style];
+  const homeY = Math.max(shape.cy - shape.ry * 0.68, Math.min(shape.cy, face.eyeY - face.height * 0.30));
   for (const side of [-1, 1] as const) {
-    search: for (const tilt of [EAR_TILT, EAR_TILT - 0.5]) for (const scale of [1, 0.82, 0.66, 0.5]) {
-      // 耳根在頭套上側約 10 點／2 點鐘方向，往外上方翹（照 D 羊）
-      const x = side * shape.rx * Math.cos(EAR_ROOT) * 0.9;
-      const y = shape.cy - shape.ry * Math.sin(EAR_ROOT) * 0.9;
-      const len = face.width * 0.62 * scale;
-      const dx = Math.cos(tilt) * side, dy = Math.sin(tilt);
-      const tip = toPhoto(x + dx * len, y + dy * len);
-      const mid = toPhoto(x + dx * len * 0.5, y + dy * len * 0.5);
-      const pts = [tip, mid, toPhoto(x, y - len * 0.2), toPhoto(x, y + len * 0.2)].map((p) => {
+    const farSide = Math.max(0, side * face.turn);
+    const size = 1 - farSide * 0.33;
+    let best: HoodEar | undefined;
+    let bestScore = -Infinity;
+    for (const scale of [1, 0.83, 0.68, 0.54]) for (const rise of [0, 0.16, 0.32, 0.48, 0.64]) {
+      const y = Math.max(shape.cy - shape.ry * 0.87, homeY - shape.ry * rise);
+      const edge = Math.sqrt(Math.max(0, 1 - ((y - shape.cy) / shape.ry) ** 2));
+      const x = shape.cx + side * shape.rx * edge * 0.91;
+      const tilt = baseTilt - rise * 0.30;
+      const len = face.width * length * scale * size;
+      const thicknessScale = scale * (1 - farSide * 0.18);
+      const thick = face.width * thickness * thicknessScale;
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      const tipX = len - thick * 0.2;
+      const tipY = style === '3d' ? -thick * 0.47 : 0;
+      if (y + tipX * st + tipY * ct < shape.cy - shape.ry + face.height * 0.04) continue;
+      const photoPoints = [
+        { x: -thick * 0.2, y: -thick * 0.55 },
+        { x: -thick * 0.2, y: thick * 0.55 },
+        { x: len * 0.65, y: -thick * 0.61 },
+        { x: len * 0.65, y: thick * 0.56 },
+        { x: tipX, y: tipY },
+      ].map(({ x: dx, y: dy }) => {
+        return toPhoto(x + side * (dx * ct - dy * st), y + dx * st + dy * ct);
+      });
+      const tip = photoPoints[photoPoints.length - 1]!;
+      if (heads.some(({ face: other }) => other !== face
+        && Math.hypot(tip.x - other.x, tip.y - other.y) < Math.hypot(tip.x - face.x, tip.y - face.y))) continue;
+      const pts = photoPoints.map((p) => {
         const px = transform.x + p.x * transform.scale;
         return { x: mirrored ? output.w - px : px, y: transform.y + p.y * transform.scale };
       });
@@ -240,9 +277,16 @@ function placeEars(
         left: Math.min(...pts.map((p) => p.x)), top: Math.min(...pts.map((p) => p.y)),
         right: Math.max(...pts.map((p) => p.x)), bottom: Math.max(...pts.map((p) => p.y)),
       };
-      const inside = rect.left >= 0 && rect.top >= 0 && rect.right <= output.w && rect.bottom <= output.h;
-      if (inside && (!clearance || clearance.isClear(rect, output))) { ears.push({ x, y, side, scale, tilt }); break search; }
+      const crop = Math.max(0, -rect.left, -rect.top, rect.right - output.w, rect.bottom - output.h);
+      const cropRatio = crop / (face.width * transform.scale);
+      // 近拍容許耳尖出框一小段，以免整隻耳朵消失或被擠到頭頂。
+      if (cropRatio > 0.32 || (clearance && (crop > 0 || !clearance.isClear(rect, output)))) continue;
+      const score = scale - rise * 0.74 - cropRatio * 1.2;
+      if (score <= bestScore) continue;
+      bestScore = score;
+      best = { x, y, side, scale: scale * size, thicknessScale, tilt };
     }
+    if (best) ears.push(best);
   }
   return ears;
 }

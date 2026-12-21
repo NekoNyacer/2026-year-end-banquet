@@ -8,6 +8,7 @@ import { FormsModule } from "@angular/forms";
 import { IonContent, NavController } from "@ionic/angular";
 import { environment } from "../../../environments/environment";
 import { Identity } from "../../core/identity";
+import { isValidEmpId, normalizeEmpId } from "../../core/roster";
 
 /** idle：輸入中；scan：驗票（掃描光、發光、蓋章）；enter：穿過大門（放大＋閃光），結束後換到首頁 */
 type Phase = "idle" | "scan" | "enter";
@@ -63,12 +64,17 @@ export class GatePage {
 
   protected async submit(): Promise<void> {
     if (this.busy() || this.phase() !== "idle") return;
-    if (!this.empId().trim()) {
+    const id = normalizeEmpId(this.empId());
+    if (!id) {
       this.error.set("請先輸入員工編號");
       return;
     }
+    if (!isValidEmpId(id)) {
+      this.error.set("請輸入 8 碼數字員工編號");
+      return;
+    }
     this.busy.set(true);
-    const result = await this.identity.login(this.empId());
+    const result = await this.identity.login(id);
     this.busy.set(false);
     if (result === "ok") {
       await this.playEntrance();

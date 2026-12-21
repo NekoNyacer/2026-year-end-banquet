@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { loadContent } from './content';
-import { buildRoster, lookupSeat, normalizeEmpId, type RosterIndex, type Seat } from './roster';
+import { buildRoster, isValidEmpId, lookupSeat, normalizeEmpId, readEmpId, type RosterIndex, type Seat } from './roster';
 import { readString, removeKey, writeString } from './storage';
 
 const KEY = 'identity.v1';
@@ -13,7 +13,7 @@ export type LoginResult = 'ok' | 'invalid' | 'network';
  */
 @Injectable({ providedIn: 'root' })
 export class Identity {
-  private readonly id = signal<string | null>(readString(KEY));
+  private readonly id = signal<string | null>(readEmpId(readString(KEY)) || null);
   private readonly index = signal<RosterIndex | null>(null);
   private pending: Promise<RosterIndex> | null = null;
 
@@ -45,7 +45,7 @@ export class Identity {
 
   async login(raw: string): Promise<LoginResult> {
     const id = normalizeEmpId(raw);
-    if (!id) return 'invalid';
+    if (!isValidEmpId(id)) return 'invalid';
     let roster: RosterIndex;
     try {
       roster = await this.ensureRoster();

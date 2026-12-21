@@ -1,26 +1,3 @@
-<!-- 相框切換列：左右滑動、或點兩側箭頭；只有一個相框時不顯示 -->
-<ng-template #switcher>
-  @if (frames().length > 1) {
-    <div
-      class="flex touch-pan-y items-center justify-between gap-2 select-none"
-      (pointerdown)="swipeStart($event)"
-      (pointerup)="swipeEnd($event)"
-      (pointercancel)="swipeCancel()"
-    >
-      <button type="button" class="btn btn-circle btn-ghost text-3xl" [class.text-white]="stage() === 'camera'" aria-label="上一個相框" (click)="stepFrame(-1)">‹</button>
-      <div class="flex min-w-0 flex-col items-center gap-1 text-center" aria-live="polite">
-        <span class="truncate text-sm font-bold">{{ frame()?.name }}</span>
-        <span class="flex gap-1.5" aria-hidden="true">
-          @for (f of frames(); track f.id; let i = $index) {
-            <span class="size-2 rounded-full bg-current" [class.opacity-30]="i !== frameIndex()"></span>
-          }
-        </span>
-      </div>
-      <button type="button" class="btn btn-circle btn-ghost text-3xl" [class.text-white]="stage() === 'camera'" aria-label="下一個相框" (click)="stepFrame(1)">›</button>
-    </div>
-  }
-</ng-template>
-
 <ion-content [class.dark]="stage() === 'camera'">
   <input #file type="file" accept="image/*" class="hidden" (change)="onFile($event)" />
 
@@ -31,23 +8,10 @@
         <span class="font-bold">設施 4・吉祥物拍照</span>
       </header>
 
-      <!-- 預覽＋相框名稱／頭套控制當成一組，在標題列與快門列之間垂直置中，避免預覽與控制列之間留一大片空白 -->
       <div class="mx-auto flex w-full max-w-[520px] flex-1 flex-col justify-center gap-3 px-3">
-        <div
-          class="camera-preview relative mx-auto aspect-[3/4] touch-pan-y overflow-hidden rounded-box bg-[#3c4a6b] select-none"
-          (pointerdown)="swipeStart($event)"
-          (pointerup)="swipeEnd($event)"
-          (pointercancel)="swipeCancel()"
-        >
+        <div class="camera-preview relative mx-auto aspect-[3/4] overflow-hidden rounded-box bg-[#3c4a6b]">
           <video #video class="absolute inset-0 h-full w-full object-cover" [class.-scale-x-100]="facing() === 'user'" playsinline muted autoplay></video>
           <canvas #liveHoods class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
-          <!-- 以相框 id 追蹤：換相框時舊圖移除、新圖重建，滑入動畫才會重播 -->
-          @for (f of shown(); track f.id) {
-            <img [src]="f.src" alt="" class="frame-in pointer-events-none absolute inset-0 h-full w-full" [style.--from]="slideFrom() + 'px'" />
-          }
-          @for (sticker of placedStickers(); track $index) {
-            <img [src]="sticker.image.src" alt="" class="pointer-events-none absolute" [style.left.%]="sticker.x * 100" [style.top.%]="sticker.y * 100" [style.width.%]="sticker.w * 100" />
-          }
           @if (camError()) {
             <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 p-6 text-center">
               <p class="text-lg font-bold">{{ camError() }}</p>
@@ -60,7 +24,6 @@
         </div>
 
         <div class="px-3">
-          <ng-container [ngTemplateOutlet]="switcher" />
           <ng-container [ngTemplateOutlet]="hoodControl" />
         </div>
       </div>
@@ -86,7 +49,7 @@
       <button type="button" class="btn btn-ghost btn-sm self-start px-1 text-base" (click)="retake()">‹ 重拍</button>
       <h1 class="text-center text-3xl font-black">拍好了！</h1>
       <p class="text-center text-muted">
-        {{ frame()?.stickers?.length ? '拖曳插圖或照片，雙指縮放照片。' : '拖曳或用雙指縮放照片。' }}
+        拖曳或用雙指縮放照片
       </p>
 
       <div class="relative mx-auto aspect-[3/4] w-full overflow-hidden rounded-box bg-[#3c4a6b] touch-none select-none">
@@ -101,30 +64,11 @@
           (wheel)="onWheel($event)"
           aria-label="照片編輯區，可拖曳與縮放"
         ></canvas>
-        @for (sticker of placedStickers(); track $index; let i = $index) {
-          <button
-            type="button"
-            class="sticker-handle absolute cursor-grab touch-none rounded-lg active:cursor-grabbing"
-            [attr.aria-label]="'移動' + sticker.name"
-            [style.left.%]="sticker.x * 100"
-            [style.top.%]="sticker.y * 100"
-            [style.width.%]="sticker.w * 100"
-            [style.height.%]="sticker.h * 100"
-            (pointerdown)="startSticker($event, i)"
-            (pointermove)="dragSticker($event)"
-            (lostpointercapture)="stopSticker()"
-            (keydown)="moveStickerWithKey($event, i)"
-          ></button>
-        }
       </div>
 
-      <ng-container [ngTemplateOutlet]="switcher" />
-      @if (placedStickers().length) {
-        <button type="button" class="btn btn-sm btn-ghost self-center" (click)="resetStickers()">重設插圖位置</button>
-      }
       <ng-container [ngTemplateOutlet]="hoodControl" />
 
-      <button type="button" class="btn btn-primary btn-lg w-full text-lg" [disabled]="saving() || framePending() || faceStatus() === 'loading'" (click)="save()">
+      <button type="button" class="btn btn-primary btn-lg w-full text-lg" [disabled]="saving() || faceStatus() === 'loading'" (click)="save()">
         @if (saving()) {
           <span class="loading loading-spinner"></span>
         }
@@ -152,10 +96,9 @@
 
 <ng-template #hoodControl>
   <div class="flex flex-col items-center gap-1 pt-1">
-    <div class="join" role="group" aria-label="自動小羊頭套">
-      <button type="button" class="hood-toggle join-item btn btn-sm btn-outline" [class.btn-active]="!hoodEnabled()" [attr.aria-pressed]="!hoodEnabled()" (click)="setHood(null)">不戴頭套</button>
-      <button type="button" class="hood-toggle join-item btn btn-sm btn-outline" [class.btn-active]="hoodEnabled() && hoodStyle() === 'flat'" [attr.aria-pressed]="hoodEnabled() && hoodStyle() === 'flat'" (click)="setHood('flat')">插畫小羊</button>
-      <button type="button" class="hood-toggle join-item btn btn-sm btn-outline" [class.btn-active]="hoodEnabled() && hoodStyle() === '3d'" [attr.aria-pressed]="hoodEnabled() && hoodStyle() === '3d'" (click)="setHood('3d')">3D 小羊</button>
+    <div class="join" role="group" aria-label="3D 小羊頭套">
+      <button type="button" class="hood-toggle join-item btn btn-sm btn-outline" [class.btn-active]="hoodEnabled()" [attr.aria-pressed]="hoodEnabled()" (click)="setHood(true)">啟用 3D 小羊頭套</button>
+      <button type="button" class="hood-toggle join-item btn btn-sm btn-outline" [class.btn-active]="!hoodEnabled()" [attr.aria-pressed]="!hoodEnabled()" (click)="setHood(false)">關閉頭套</button>
     </div>
     <p class="text-center text-xs opacity-80" aria-live="polite">
       @switch (faceStatus()) {

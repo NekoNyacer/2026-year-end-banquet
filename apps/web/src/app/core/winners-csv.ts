@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import { isValidEmpId, normalizeEmpId } from './roster';
 import { taipeiDateString, taipeiTime } from './time';
 import type { WinnerRow, WinnersDoc } from './winners';
 
@@ -63,18 +64,20 @@ export function checkWinnersCsv(text: string, published: ReadonlyMap<string, str
   if (body.length > CSV_MAX_ROWS) fileErrors.push(`單檔最多 ${CSV_MAX_ROWS.toLocaleString()} 列，這個檔案有 ${body.length.toLocaleString()} 列`);
 
   const rows: CsvRow[] = body.map((cells, i) => {
-    const [prize = '', name = '', empId = ''] = cells.map((c) => (c ?? '').trim());
+    const [prize = '', name = '', rawId = ''] = cells.map((c) => (c ?? '').trim());
+    const empId = normalizeEmpId(rawId);
     const row: CsvRow = { line: i + 2, prize, name, empId, status: 'ok', messages: [] };
     if (cells.length < 3) row.messages.push('缺少欄位');
     else if (!prize || !name || !empId) row.messages.push('有欄位空白');
     else if (cells.slice(3).some((c) => c.trim() !== '')) row.messages.push('欄位過多');
+    else if (!isValidEmpId(empId)) row.messages.push('員工編號須為 8 碼數字');
     if (row.messages.length) row.status = 'error';
     return row;
   });
 
   const seen = new Map<string, number>();
   for (const r of rows) {
-    if (!r.empId) continue;
+    if (!isValidEmpId(r.empId)) continue;
     const first = seen.get(r.empId);
     if (first !== undefined) {
       addWarn(r, `員工編號重複（同第 ${first} 列）`);
@@ -126,7 +129,7 @@ export function winnersToCsv(doc: WinnersDoc): string {
 
 /** 下載 CSV 範本（UTF-8 含 BOM；範例資料為明顯假資料） */
 export function csvTemplate(): string {
-  return '﻿' + [CSV_HEADER.join(','), '普獎,範例姓名 A,000123', '普獎,範例姓名 B,004512'].join('\r\n') + '\r\n';
+  return '﻿' + [CSV_HEADER.join(','), '普獎,範例姓名 A,00000123', '普獎,範例姓名 B,00004512'].join('\r\n') + '\r\n';
 }
 
 export function downloadText(filename: string, text: string, type = 'text/csv;charset=utf-8'): void {

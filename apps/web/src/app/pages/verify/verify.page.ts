@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { BingoSource } from '../../core/bingo-source';
 import { cardFor } from '../../core/bingo-static';
 import { Identity } from '../../core/identity';
-import { lookupSeat, normalizeEmpId } from '../../core/roster';
+import { isValidEmpId, lookupSeat, normalizeEmpId } from '../../core/roster';
 import { BingoCard, completedLines } from '../../shared/bingo-card';
 import { PageHeader } from '../../shared/page-header';
 
@@ -31,9 +31,9 @@ import { PageHeader } from '../../shared/page-header';
             [ngModel]="query()"
             (ngModelChange)="query.set($event)"
             autocomplete="off"
-            autocapitalize="characters"
+            inputmode="numeric"
             spellcheck="false"
-            placeholder="員工編號"
+            placeholder="8 碼員工編號"
             aria-label="員工編號"
           />
           <button type="submit" class="btn btn-primary px-6 text-base" [disabled]="busy() || !query().trim()">核對</button>
@@ -45,6 +45,9 @@ import { PageHeader } from '../../shared/page-header';
         </div>
 
         @switch (state()) {
+          @case ('invalid') {
+            <div role="alert" class="alert alert-warning alert-soft">請輸入 8 碼數字員工編號。</div>
+          }
           @case ('notfound') {
             <div role="alert" class="alert alert-warning alert-soft">名冊裡沒有這個員工編號。</div>
           }
@@ -77,7 +80,7 @@ export class VerifyPage {
   protected readonly query = signal('');
   protected readonly busy = signal(false);
   protected readonly checked = signal('');
-  protected readonly state = signal<'idle' | 'ok' | 'notfound' | 'network'>('idle');
+  protected readonly state = signal<'idle' | 'ok' | 'invalid' | 'notfound' | 'network'>('idle');
 
   protected readonly card = computed(() => (this.checked() ? cardFor(this.checked(), environment.cardSalt) : []));
   protected readonly lines = computed(() => completedLines(this.card(), new Set(this.src.drawn())).length);
@@ -95,7 +98,10 @@ export class VerifyPage {
 
   protected async check(): Promise<void> {
     const id = normalizeEmpId(this.query());
-    if (!id) return;
+    if (!isValidEmpId(id)) {
+      this.state.set('invalid');
+      return;
+    }
     this.busy.set(true);
     try {
       const roster = await this.identity.ensureRoster();
