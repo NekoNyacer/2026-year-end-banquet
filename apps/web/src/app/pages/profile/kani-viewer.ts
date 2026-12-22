@@ -53,7 +53,7 @@ export interface KaniManifest {
 
 
 const BASE = 'assets/kani/3d/';
-const FLEECE_TINT = 0.6;
+const FLEECE_TINT = 1;
 /**
  * 身體貼圖的奶油色（羊毛、臉、白袖口）在網頁上比 Blender 算圖亮、偏粉（算圖有毛髮自身陰影）。
  * 只對亮而不飽和的貼圖顏色乘上這個值，深藍、紅、金等布料顏色不受影響。
@@ -184,7 +184,7 @@ export class KaniViewer {
         };
         mat.customProgramCacheKey = () => 'kani-cream';
       }
-      // 下巴的羊毛圈（ChinFleece）原色很亮，網頁版又沒有毛髮的自身陰影，壓暗一點接近算圖的「羊毛奶油」色
+      // 下巴的羊毛圈（ChinFleece）顏色在模型材質裡已對齊 1222 新貼圖的羊毛色；要再壓暗就調 FLEECE_TINT
       if (mat.name === 'ChinFleece' && !mat.userData['tinted']) {
         mat.color.multiplyScalar(FLEECE_TINT);
         mat.userData['tinted'] = true;

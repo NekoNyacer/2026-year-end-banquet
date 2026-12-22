@@ -10,4 +10,5 @@
   重新產生：`scripts/kani-fix-anim.mjs <starsheep.glb> <starsheep_debug.glb> <輸出.glb>`
   （需要 @gltf-transform/core、@gltf-transform/extensions、meshoptimizer，臨時裝在別的資料夾即可）。
 - `faces/*.webp`：13 種表情（整張身體貼圖，flipY=false、sRGB）。
+  2026-12-22 換成新造型（深藍外衣＋金星、紅披風、奶油色羊毛），模型內嵌貼圖與下巴羊毛色（ChinFleece）同步更新。
 - `manifest.json`：素材包 manifest 的主角部分（動作名稱、秒數、表情）。
