@@ -29,11 +29,11 @@ export class App {
   private async promptReload(): Promise<void> {
     if (taipeiDateString(Date.now()) >= environment.event.freezeDate) return;
     const t = await this.toast.create({
-      message: '有新版本可用',
+      message: '應用程式已更新',
       position: 'top',
       buttons: [
-        { text: '重新整理', handler: () => document.location.reload() },
-        { text: '稍後', role: 'cancel' },
+        { text: '立即重新整理', handler: () => document.location.reload() },
+        { text: '先不要', role: 'cancel' },
       ],
     });
     await t.present();

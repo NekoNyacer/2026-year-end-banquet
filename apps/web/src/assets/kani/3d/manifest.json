@@ -188,5 +188,12 @@
    "texture": "faces/sleepy.webp"
   }
  ],
- "note": "影片中的毛髮（約 18 萬條 Blender 曲線）無法放進 glTF，網頁版用底下的羊毛網格。"
+ "note": "影片中的毛髮（約 18 萬條 Blender 曲線）無法放進 glTF，網頁版用底下的羊毛網格。",
+ "texture_size": 2048,
+ "face_rect": [
+  224,
+  1488,
+  640,
+  464
+ ]
 }

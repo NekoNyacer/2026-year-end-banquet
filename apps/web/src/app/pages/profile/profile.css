@@ -81,6 +81,15 @@ svg {
 .panel[hidden] {
   display: none;
 }
+/* 表情動作：鎖住不捲動，3D 舞台吃滿標題列以下的整個畫面 */
+.wrap.full {
+  max-width: none;
+  height: 100%;
+}
+.gallery {
+  height: 100%;
+  padding: 0;
+}
 
 /* ---- 認識卡尼 ---- */
 .about {
@@ -223,23 +232,22 @@ svg {
 }
 .feature {
   position: relative;
-  margin: 14px -20px 0;
-  touch-action: pan-y;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none; /* 拖曳＝旋轉、雙指＝縮放，不交給瀏覽器捲動或縮放頁面 */
 }
 /* 大圖＝3D 模型；載入前／不支援 WebGL 時顯示算圖 */
 .model {
   position: relative;
-  height: min(46vh, 380px);
-  min-height: 260px;
-  background: radial-gradient(circle at 50% 58%, #fff 0, rgba(255, 255, 255, 0) 55%);
+  height: 100%;
+  background: radial-gradient(circle at 50% 55%, #fff 0, rgba(255, 255, 255, 0) 55%);
 }
 .still {
   position: absolute;
   left: 50%;
-  top: 3%;
-  height: 94%;
-  width: auto;
-  max-width: 100%;
+  top: 72px; /* 讓開上方的浮動按鈕 */
+  width: 100%;
+  height: calc(100% - 136px);
   object-fit: contain;
   translate: -50% 0;
   user-select: none;
@@ -249,67 +257,79 @@ svg {
   position: absolute;
   inset: 0;
 }
+.model:not(.is-3d) .gl {
+  opacity: 0;
+}
 .is-3d .still {
   opacity: 0;
   pointer-events: none;
 }
-.arrow,
-.expand {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--color-base-100);
-  border: 1.5px solid var(--color-line);
-  color: var(--color-navy);
-}
-.arrow svg,
-.expand svg {
-  width: 20px;
-  height: 20px;
-}
-.arrow {
+/* 浮在畫面上方的表情／動作切換 */
+.picks {
   position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  background: rgba(255, 255, 255, 0.9);
+  top: 12px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none; /* 按鈕之間的空隙仍可拖曳模型 */
 }
-.prev {
-  left: 12px;
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 16px;
+  border-radius: 999px;
+  border: 2px solid var(--color-navy);
+  background: rgba(255, 252, 245, 0.94);
+  box-shadow: 0 4px 0 rgba(245, 185, 66, 0.55);
+  font-size: 15px;
+  font-weight: 900;
+  white-space: nowrap;
+  color: var(--color-navy);
+  pointer-events: auto;
 }
-.next {
-  right: 12px;
+.pick small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.pick svg {
+  width: 16px;
+  height: 16px;
 }
 .expand {
   position: absolute;
   right: 14px;
-  bottom: 4px;
-  width: 36px;
-  height: 36px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
+  background: var(--color-base-100);
+  border: 1.5px solid var(--color-line);
+  color: var(--color-navy);
 }
-.caption {
-  margin: 6px 0 14px;
-  padding-bottom: 14px;
-  border-bottom: 1.5px dashed var(--color-line);
-  text-align: center;
-  font-size: 20px;
-  font-weight: 900;
+.expand svg {
+  width: 20px;
+  height: 20px;
 }
 /* 不支援 WebGL 時的說明 */
 .note3d {
-  margin: -8px 0 14px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 62px);
   text-align: center;
   font-size: 12px;
   color: var(--color-muted);
 }
-.counter {
-  margin-left: 10px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-muted);
+/* 挑表情／動作的彈窗 */
+.picker-box .thumbs {
+  margin-top: 14px;
 }
 .thumbs {
   display: grid;
@@ -431,7 +451,7 @@ svg {
 .loading-tag {
   position: absolute;
   left: 50%;
-  bottom: 6px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   translate: -50% 0;
   display: inline-flex;
   align-items: center;

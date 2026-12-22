@@ -1,10 +1,10 @@
 /**
  * 卡尼 3D 檢視器（three.js）——「表情動作」分頁用。
  * 這個檔案只會在打開「表情動作」分頁時動態載入，three.js 不進首屏 bundle。
- * 素材：assets/kani/3d/（starsheep.glb、13 張表情貼圖、manifest.json，來自 StarSheep three.js 素材包 1218）。
+ * 素材：assets/kani/3d/（starsheep.glb、13 張臉部小圖、manifest.json，來自 StarSheep three.js 素材包 1218）。
  *
- * - 只能左右拖曳旋轉（鎖住上下角度、不縮放），畫布設 touch-action: pan-y，手指在模型上也能上下捲頁面。
- * - 選表情＝換身體貼圖；選動作＝播該動作，播完淡回待機。
+ * - 左右拖曳旋轉（鎖住上下角度）、雙指或滾輪縮放；鏡頭依畫面比例自動取景，預設整隻入鏡，最多放大 MAX_ZOOM 倍。
+ * - 選表情＝只換臉（身體貼圖用模型內建那張，臉部小圖蓋上去）；選動作＝播該動作，播完淡回待機。
  * - 動畫資料用未壓縮的關鍵影格（壓縮版的量化會讓骨頭每格微微抖動，見 assets/kani/3d/README.md）。
  */
 import {
@@ -16,6 +16,7 @@ import {
   HemisphereLight,
   LoopOnce,
   Material,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   NeutralToneMapping,
@@ -29,6 +30,7 @@ import {
   Texture,
   TextureLoader,
   Timer,
+  Vector4,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -49,8 +51,10 @@ export interface KaniManifest {
   default_expression: string;
   clips: KaniClip[];
   expressions: { key: string; label: string; texture: string }[];
+  /** 身體貼圖的邊長，以及臉部小圖要蓋在哪裡 [x, y, 寬, 高]（px，左上角為原點） */
+  texture_size: number;
+  face_rect: [number, number, number, number];
 }
-
 
 const BASE = 'assets/kani/3d/';
 const FLEECE_TINT = 1;
@@ -60,6 +64,14 @@ const FLEECE_TINT = 1;
  */
 const CREAM_TINT = '0.66, 0.645, 0.635';
 const POLAR = 1.4; // 鏡頭固定稍微由上往下看（弧度，0＝正上方）
+const ANISOTROPY = 4;
+const MAX_ZOOM = 1.8; // 相對於「整隻入鏡」的預設距離
+// 取景範圍（公尺）：半寬要容得下揮手（0.53；待機 0.45），高度從腳下影子到跳躍最高點
+const FIT_HALF_WIDTH = 0.57;
+const WIDE_CLIPS: Record<string, number> = { peek: 0.66, peek_left: 0.66 }; // 探頭會歪到 0.63，播放時鏡頭暫時退一點
+const FIT_BOTTOM = -0.08;
+const FIT_TOP = 1.17;
+const TOP_INSET = 64; // 畫面上方浮動按鈕的高度（px），模型排在按鈕下面
 
 export class KaniViewer {
   private readonly renderer: WebGLRenderer;
@@ -70,13 +82,19 @@ export class KaniViewer {
   private readonly resize: ResizeObserver;
   private readonly visibility: IntersectionObserver;
   private readonly texLoader = new TextureLoader();
-  private readonly faces = new Map<string, Texture>();
+  private readonly faces = new Map<string, Promise<Texture | null>>();
+  private readonly faceUniforms = {
+    kaniFace: { value: null as Texture | null },
+    kaniFaceRect: { value: new Vector4() },
+    kaniFaceOn: { value: 0 },
+  };
+  private faceRequest = 0;
+  private fitDistance = 0;
   private envTexture: Texture | null = null;
   private mixer: AnimationMixer | null = null;
   private actions: Record<string, AnimationAction> = {};
   private active: AnimationAction | null = null;
-  private faceMats: MeshStandardMaterial[] = [];
-  private turn: { from: number; to: number; t: number } | null = null;
+  private turn: { from: number; to: number; dist: number; toDist: number; t: number } | null = null;
   private disposed = false;
 
   /** 單次動作播完、自動回到待機時通知外面 */
@@ -124,19 +142,13 @@ export class KaniViewer {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    this.camera.position.setFromSphericalCoords(2.75, POLAR, 0);
-    this.camera.position.y += 0.52;
     const c = (this.controls = new OrbitControls(this.camera, cv));
-    c.target.set(0, 0.52, 0);
+    c.target.set(0, (FIT_TOP + FIT_BOTTOM) / 2, 0);
     c.enableDamping = true;
     c.enablePan = false;
-    c.enableZoom = false;
     c.minPolarAngle = c.maxPolarAngle = POLAR;
     c.rotateSpeed = 0.8;
     c.addEventListener('start', () => (this.turn = null));
-    // OrbitControls 會把畫布設成 touch-action: none（整頁捲不動）；改成 pan-y：上下滑交給瀏覽器捲頁面，左右滑才旋轉
-    cv.style.touchAction = 'pan-y';
-    c.update();
 
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(host);
@@ -168,21 +180,31 @@ export class KaniViewer {
       return;
     }
     const root = gltf.scene;
+    const [x, y, w, h] = this.manifest.face_rect;
+    const size = this.manifest.texture_size;
+    this.faceUniforms.kaniFaceRect.value.set(x / size, y / size, w / size, h / size);
     root.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.castShadow = true;
       const mat = o.material as MeshStandardMaterial;
-      if (mat.name === this.manifest.face_material && !this.faceMats.includes(mat)) {
-        this.faceMats.push(mat);
+      if (mat.name === this.manifest.face_material) {
+        if (mat.map) mat.map.anisotropy = ANISOTROPY;
+        // 身體貼圖不換；臉那一塊改取臉部小圖（要在壓暗奶油色之前蓋上，顏色才會和周圍一致）
         mat.onBeforeCompile = (sh) => {
-          sh.fragmentShader = sh.fragmentShader.replace(
-            '#include <map_fragment>',
-            `#include <map_fragment>
-            float kaniCream = smoothstep(0.5, 0.7, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b));
-            diffuseColor.rgb *= mix(vec3(1.0), vec3(${CREAM_TINT}), kaniCream);`,
-          );
+          Object.assign(sh.uniforms, this.faceUniforms);
+          sh.fragmentShader =
+            'uniform sampler2D kaniFace;\nuniform vec4 kaniFaceRect;\nuniform float kaniFaceOn;\n' +
+            sh.fragmentShader.replace(
+              '#include <map_fragment>',
+              `#include <map_fragment>
+              vec2 kaniUv = (vMapUv - kaniFaceRect.xy) / kaniFaceRect.zw;
+              vec2 kaniIn = step(vec2(0.0), kaniUv) * step(kaniUv, vec2(1.0));
+              diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * texture2D(kaniFace, kaniUv).rgb, kaniIn.x * kaniIn.y * kaniFaceOn);
+              float kaniCream = smoothstep(0.5, 0.7, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+              diffuseColor.rgb *= mix(vec3(1.0), vec3(${CREAM_TINT}), kaniCream);`,
+            );
         };
-        mat.customProgramCacheKey = () => 'kani-cream';
+        mat.customProgramCacheKey = () => 'kani-face';
       }
       // 下巴的羊毛圈（ChinFleece）顏色在模型材質裡已對齊 1222 新貼圖的羊毛色；要再壓暗就調 FLEECE_TINT
       if (mat.name === 'ChinFleece' && !mat.userData['tinted']) {
@@ -190,10 +212,9 @@ export class KaniViewer {
         mat.userData['tinted'] = true;
       }
     });
-    // 模型內建的身體貼圖換掉後就不在場景裡了，記下來讓 dispose 一併釋放
-    const builtIn = this.faceMats[0]?.map;
-    if (builtIn) this.faces.set('__gltf', builtIn);
     this.scene.add(root);
+    // 臉部小圖合計約 130 KB，模型出來後就先抓好，之後切換不用等
+    for (const e of this.manifest.expressions) void this.loadFace(e.key);
 
     const mixer = (this.mixer = new AnimationMixer(root));
     for (const clip of gltf.animations) {
@@ -222,28 +243,44 @@ export class KaniViewer {
     this.active = next;
   }
 
-  setExpression(key: string): void {
-    const e = this.manifest.expressions.find((x) => x.key === key);
-    if (!e) return;
-    let tex = this.faces.get(key);
-    if (!tex) {
-      tex = this.texLoader.load(BASE + e.texture);
-      tex.flipY = false; // glTF 的 UV 方向
-      tex.colorSpace = SRGBColorSpace;
-      tex.anisotropy = 4;
-      this.faces.set(key, tex);
-    }
-    for (const m of this.faceMats) {
-      m.map = tex;
-      m.needsUpdate = true;
-    }
+  /** 只換臉：小圖下載好才蓋上去，還沒好之前維持目前的表情 */
+  async setExpression(key: string): Promise<void> {
+    const request = ++this.faceRequest;
+    const tex = await this.loadFace(key);
+    if (!tex || request !== this.faceRequest || this.disposed) return; // 期間又選了別的表情
+    this.faceUniforms.kaniFace.value = tex;
+    this.faceUniforms.kaniFaceOn.value = 1;
   }
 
-  /** 鏡頭平滑轉到某個水平角度（0＝正面） */
-  turnTo(az = 0): void {
+  private loadFace(key: string): Promise<Texture | null> {
+    let face = this.faces.get(key);
+    if (face) return face;
+    const e = this.manifest.expressions.find((x) => x.key === key);
+    if (!e) return Promise.resolve(null);
+    face = this.texLoader.loadAsync(BASE + e.texture).then(
+      (tex) => {
+        tex.flipY = false; // glTF 的 UV 方向
+        tex.colorSpace = SRGBColorSpace;
+        tex.anisotropy = ANISOTROPY;
+        return tex;
+      },
+      (err) => {
+        console.warn('[profile] 表情貼圖載入失敗', key, err);
+        this.faces.delete(key); // 下次再選時重抓
+        return null;
+      },
+    );
+    this.faces.set(key, face);
+    return face;
+  }
+
+  /** 鏡頭平滑轉到某個水平角度（0＝正面）；resetZoom 時一併退回整隻入鏡 */
+  turnTo(az = 0, resetZoom = false): void {
     const from = this.controls.getAzimuthalAngle();
     const delta = Math.atan2(Math.sin(az - from), Math.cos(az - from)); // 走最短的方向
-    if (Math.abs(delta) > 0.01) this.turn = { from, to: from + delta, t: 0 };
+    const dist = this.controls.getDistance();
+    const toDist = resetZoom ? this.fitDistance : dist;
+    if (Math.abs(delta) > 0.01 || Math.abs(toDist - dist) > 0.01) this.turn = { from, to: from + delta, dist, toDist, t: 0 };
   }
 
   dispose(): void {
@@ -255,7 +292,7 @@ export class KaniViewer {
     this.controls.dispose();
     this.mixer?.stopAllAction();
     disposeTree(this.scene);
-    this.faces.forEach((t) => t.dispose());
+    this.faces.forEach((face) => void face.then((tex) => tex?.dispose()));
     this.envTexture?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -268,23 +305,38 @@ export class KaniViewer {
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+
+    // 依畫面比例算出「整隻入鏡」的距離：直式手機看寬度，橫式看按鈕以下的高度
+    const zoom = this.fitDistance ? this.fitDistance / this.controls.getDistance() : 1;
+    const tan = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
+    const usable = Math.max(h - TOP_INSET, h / 2);
     this.camera.aspect = w / h;
-    // 窄畫面時把鏡頭拉遠，讓整隻羊（含舉起的手）都在畫面內
-    this.camera.fov = w / h < 0.85 ? 34 : 30;
-    this.camera.updateProjectionMatrix();
+    this.camera.setViewOffset(w, h, 0, -(h - usable) / 2, w, h); // 畫面中心往下移到按鈕以下那塊的中央
+    this.fitDistance = Math.max(((FIT_TOP - FIT_BOTTOM) / 2 / tan) * (h / usable), FIT_HALF_WIDTH / (tan * this.camera.aspect));
+    this.controls.minDistance = this.fitDistance / MAX_ZOOM;
+    this.controls.maxDistance = this.fitDistance;
+    this.place(this.controls.getAzimuthalAngle(), this.fitDistance / zoom); // 尺寸變了保留目前的縮放倍率
+    this.controls.update();
+  }
+
+  private place(az: number, dist: number): void {
+    this.camera.position.setFromSphericalCoords(dist, POLAR, az).add(this.controls.target);
   }
 
   private frame(): void {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.1);
     this.mixer?.update(dt);
+    const wide = FIT_HALF_WIDTH / (WIDE_CLIPS[this.active?.getClip().name ?? ''] ?? FIT_HALF_WIDTH);
+    if (Math.abs(this.camera.zoom - wide) > 0.001) {
+      this.camera.zoom = MathUtils.damp(this.camera.zoom, wide, 6, dt);
+      this.camera.updateProjectionMatrix();
+    }
     if (this.turn) {
       const tr = this.turn;
       tr.t = Math.min(1, tr.t + dt / 0.7);
       const k = 1 - Math.pow(1 - tr.t, 3);
-      const az = tr.from + (tr.to - tr.from) * k;
-      const dist = this.camera.position.distanceTo(this.controls.target);
-      this.camera.position.setFromSphericalCoords(dist, POLAR, az).add(this.controls.target);
+      this.place(tr.from + (tr.to - tr.from) * k, tr.dist + (tr.toDist - tr.dist) * k);
       if (tr.t >= 1) this.turn = null;
     }
     this.controls.update();

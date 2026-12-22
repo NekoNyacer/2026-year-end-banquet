@@ -23,8 +23,8 @@
   </div>
 </ion-header>
 
-<ion-content>
-  <div class="wrap">
+<ion-content [scrollY]="tab() !== 'gallery'">
+  <div class="wrap" [class.full]="tab() === 'gallery'">
     @if (error()) {
       <div role="alert" class="alert alert-error alert-soft m-5">角色介紹暫時無法載入，請稍後再試。</div>
     } @else if (doc(); as d) {
@@ -55,15 +55,6 @@
 
       <!-- 表情動作 -->
       <section id="kani-panel-gallery" role="tabpanel" aria-labelledby="kani-tab-gallery" class="panel gallery" [hidden]="tab() !== 'gallery'">
-        <div class="switcher" role="group" aria-label="圖集類別">
-          <button type="button" [attr.aria-pressed]="kind() === 'expr'" (click)="setKind('expr')">
-            表情 <small>{{ d.expressions.length }}</small>
-          </button>
-          <button type="button" [attr.aria-pressed]="kind() === 'pose'" (click)="setKind('pose')">
-            動作 <small>{{ d.poses.length }}</small>
-          </button>
-        </div>
-
         @if (current(); as it) {
           <div class="feature" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="swipeEnd($event)">
             <div
@@ -81,48 +72,29 @@
                 draggable="false"
                 [alt]="'卡尼' + (kind() === 'pose' ? '動作' : '表情') + '：' + it.label"
               />
-              <div class="gl" aria-label="卡尼 3D 模型，左右拖曳可旋轉"></div>
+              <div class="gl" aria-label="卡尼 3D 模型，左右拖曳可旋轉，雙指或滾輪可縮放"></div>
               @if (viewerState() === 'loading') {
                 <span class="loading-tag"><span class="loading loading-spinner loading-xs"></span>3D 載入中</span>
               }
             </div>
-            <button type="button" class="arrow prev" aria-label="上一張" (click)="step(-1)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-            </button>
-            <button type="button" class="arrow next" aria-label="下一張" (click)="step(1)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-            </button>
+            <div class="picks">
+              <button type="button" class="pick" aria-haspopup="dialog" (click)="openPicker('expr')">
+                <small>表情</small>{{ expressionNow()?.label }}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+              <button type="button" class="pick" aria-haspopup="dialog" (click)="openPicker('pose')">
+                <small>動作</small>{{ poseNow()?.label ?? '待機' }}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            </div>
             <button type="button" class="expand" [attr.aria-label]="'放大' + it.label + '的算圖'" (click)="zoomCurrent()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
             </button>
+            @if (viewerState() === 'error') {
+              <p class="note3d">這支手機不支援3D顯示。</p>
+            }
           </div>
-          <!-- <p class="caption" aria-live="polite">
-            {{ it.label }}<span class="counter">{{ (index() + 1).toString().padStart(2, '0') }} / {{ list().length.toString().padStart(2, '0') }}</span>
-          </p> -->
-          @if (viewerState() === 'error') {
-            <p class="note3d">這支手機不支援3D顯示。</p>
-          }
         }
-
-        <ul class="thumbs" [class.poses]="kind() === 'pose'" [attr.aria-label]="kind() === 'expr' ? '表情列表' : '動作列表'">
-          @for (it of list(); track it.key; let i = $index) {
-            <li>
-              <button type="button" [attr.aria-pressed]="i === index()" (click)="pick(i)">
-                <span class="mini">
-                  <img
-                    [src]="img + prefix() + it.key + '.webp'"
-                    [attr.width]="kind() === 'pose' ? 900 : 640"
-                    [attr.height]="kind() === 'pose' ? 1100 : 640"
-                    loading="lazy"
-                    decoding="async"
-                    alt=""
-                  />
-                </span>
-                {{ it.label }}
-              </button>
-            </li>
-          }
-        </ul>
       </section>
 
       <!-- 造型細節 -->
@@ -207,6 +179,44 @@
       <div class="flex justify-center py-10"><span class="loading loading-dots loading-lg text-secondary"></span></div>
     }
   </div>
+
+  @if (doc(); as d) {
+    <dialog #pickerDialog class="modal modal-bottom sm:modal-middle" aria-label="挑選表情與動作">
+      <div class="modal-box picker-box">
+        <div class="switcher" role="group" aria-label="圖集類別">
+          <button type="button" [attr.aria-pressed]="pickerKind() === 'expr'" (click)="pickerKind.set('expr')">
+            表情 <small>{{ d.expressions.length }}</small>
+          </button>
+          <button type="button" [attr.aria-pressed]="pickerKind() === 'pose'" (click)="pickerKind.set('pose')">
+            動作 <small>{{ d.poses.length }}</small>
+          </button>
+        </div>
+        <ul class="thumbs" [class.poses]="pickerKind() === 'pose'" [attr.aria-label]="pickerKind() === 'expr' ? '表情列表' : '動作列表'">
+          @for (it of pickerList(); track it.key; let i = $index) {
+            <li>
+              <button type="button" [attr.aria-pressed]="it.key === pickedKey()" (click)="choose(pickerKind(), i)">
+                <span class="mini">
+                  <img
+                    [src]="img + (pickerKind() === 'expr' ? 'expr_' : 'pose_') + it.key + '.webp'"
+                    [attr.width]="pickerKind() === 'pose' ? 900 : 640"
+                    [attr.height]="pickerKind() === 'pose' ? 1100 : 640"
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                  />
+                </span>
+                {{ it.label }}
+              </button>
+            </li>
+          }
+        </ul>
+        <form method="dialog" class="mt-4 flex justify-center">
+          <button class="btn btn-neutral btn-sm">關閉</button>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop"><button aria-label="關閉">close</button></form>
+    </dialog>
+  }
 
   <dialog #zoomDialog class="modal" (close)="zoom.set(null)" aria-label="放大圖片">
     <div class="modal-box zoom-box p-3">

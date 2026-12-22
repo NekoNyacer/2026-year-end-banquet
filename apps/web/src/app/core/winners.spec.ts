@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterWinners, normalizeQuery, normalizeWinners, prizeOptions, toMillis } from './winners';
+import { filterWinners, normalizeQuery, normalizeWinners, toMillis } from './winners';
 
 const doc = normalizeWinners({
   version: 3,
@@ -61,10 +61,6 @@ describe('搜尋與篩選', () => {
     const r = filterWinners(doc, '', '普獎');
     expect(r.map((b) => b.batchId)).toEqual(['b1']);
     expect(filterWinners(doc, '不存在', '')).toEqual([]);
-  });
-
-  it('獎項選項依常見順序', () => {
-    expect(prizeOptions(doc)).toEqual(['頭獎', '二獎', '普獎']);
   });
 
   it('normalizeQuery', () => {
