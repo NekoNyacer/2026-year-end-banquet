@@ -63,9 +63,6 @@ import { PageHeader } from '../../shared/page-header';
               <li class="py-6 text-center text-muted">{{ activeRegion()?.label }}菜單尚未公布</li>
             }
           </ol>
-          @if (updated()) {
-            <p class="fine-print">資料更新：{{ updated() }}</p>
-          }
         } @else {
           <div class="flex justify-center py-10"><span class="loading loading-dots loading-lg text-secondary"></span></div>
         }

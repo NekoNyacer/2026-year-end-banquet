@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { completedLines } from '../shared/bingo-card';
-import { clampTransform, coverTransform, limitLongSide, swipeStep, withSvgSize, wrapIndex, zoomAt } from './photo';
+import { clampTransform, coverTransform, limitLongSide, outputSizeFor, swipeStep, withSvgSize, wrapIndex, zoomAt } from './photo';
 import { eventTimeMs, scheduleState, taipeiDateString, taipeiTime } from './time';
 
 describe('節目進度 scheduleState', () => {
@@ -54,6 +54,12 @@ describe('相框合成座標', () => {
   it('長邊上限 2048', () => {
     expect(limitLongSide({ w: 4032, h: 3024 })).toEqual({ w: 2048, h: 1536 });
     expect(limitLongSide({ w: 800, h: 600 })).toEqual({ w: 800, h: 600 });
+  });
+
+  it('輸出尺寸跟著預覽畫面比例', () => {
+    expect(outputSizeFor({ w: 390, h: 780 })).toEqual({ w: 1080, h: 2160 });
+    expect(outputSizeFor({ w: 1600, h: 800 })).toEqual({ w: 2160, h: 1080 });
+    expect(outputSizeFor({ w: 300, h: 900 })).toEqual({ w: 800, h: 2400 });
   });
 });
 

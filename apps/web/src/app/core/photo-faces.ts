@@ -18,11 +18,17 @@ export interface PhotoFace extends PhotoPoint {
   head?: HeadCoverage;
 }
 
+/** 即時預覽多久重算一次頭髮範圍（毫秒）；有新的臉出現時可以提早 */
+const HAIR_REFRESH = 4000;
+const HAIR_REFRESH_NEW_FACE = 1000;
+
 const FACE_MODEL_SRC = 'assets/frames/face-landmarker.task';
 
 /** 偵測結果以未鏡像、未裁切的原始照片座標表示。 */
 export class PhotoFaceDetector {
   private readonly input = document.createElement('canvas');
+  private recent: PhotoFace[] = [];
+  private hairAt = -Infinity;
 
   private constructor(
     private readonly detector: FaceLandmarker,
@@ -43,7 +49,8 @@ export class PhotoFaceDetector {
     return new PhotoFaceDetector(detector, FaceLandmarker.FACE_LANDMARKS_FACE_OVAL.map(({ start }) => start), headCoverage);
   }
 
-  detect(source: CanvasImageSource, original: Size): PhotoFace[] {
+  /** quick：即時預覽用。每次只找臉，頭髮範圍隔幾秒才重算，其餘時間沿用上次的頭套大小 */
+  detect(source: CanvasImageSource, original: Size, quick = false): PhotoFace[] {
     const size = limitLongSide(original, 640);
     if (this.input.width !== size.w || this.input.height !== size.h) {
       this.input.width = size.w;
@@ -56,9 +63,20 @@ export class PhotoFaceDetector {
     const { faceLandmarks } = this.detector.detect(this.input);
     const faces = faceLandmarks.map((landmarks) => this.measureFace(landmarks, original));
     if (!faces.length || !this.headCoverage) return faces;
+    if (quick) {
+      const age = performance.now() - this.hairAt;
+      if (age < (faces.length > this.recent.length ? HAIR_REFRESH_NEW_FACE : HAIR_REFRESH)) {
+        return faces.map((face) => reuseHead(face, this.recent));
+      }
+    }
 
     const coverage = this.headCoverage.detect(this.input, original, faces);
-    return faces.map((face, index) => ({ ...face, head: coverage[index] }));
+    const covered = faces.map((face, index) => ({ ...face, head: coverage[index] }));
+    if (quick) {
+      this.recent = covered;
+      this.hairAt = performance.now();
+    }
+    return covered;
   }
 
   private measureFace(landmarks: NormalizedLandmark[], original: Size): PhotoFace {
@@ -101,3 +119,19 @@ export class PhotoFaceDetector {
   }
 }
 
+/** 沿用同一個人（最近的臉）上次量到的頭髮輪廓，依臉的大小縮放；找不到就用估計值 */
+export function reuseHead(face: PhotoFace, recent: readonly PhotoFace[]): PhotoFace {
+  let match: PhotoFace | undefined;
+  let nearest = face.width;
+  for (const previous of recent) {
+    const distance = Math.hypot(previous.x - face.x, previous.y - face.y);
+    if (distance >= nearest) continue;
+    nearest = distance;
+    match = previous;
+  }
+  if (!match?.head) return face;
+  const kx = face.width / match.width;
+  const ky = face.height / match.height;
+  const profile = match.head.profile.map(({ y, left, right }) => ({ y: y * ky, left: left * kx, right: right * kx }));
+  return { ...face, head: { profile, opening: face.outline } };
+}

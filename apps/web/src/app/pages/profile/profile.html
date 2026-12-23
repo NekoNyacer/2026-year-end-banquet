@@ -1,11 +1,5 @@
 <ion-header class="ion-no-border">
-  <header class="topbar carnival-sky">
-    <a class="back" routerLink="/map" routerDirection="back" aria-label="回到園區地圖">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>地圖
-    </a>
-    <h1>角色介紹</h1>
-    <span class="star" aria-hidden="true">✦</span>
-  </header>
+  <app-page-header title="角色介紹" kicker="MASCOT" art="assets/img/sheep-face.webp" />
   <div class="tabbar" role="tablist" aria-label="角色介紹分頁" (keydown)="tabKey($event)">
     @for (t of tabs; track t.key) {
       <button
@@ -23,78 +17,51 @@
   </div>
 </ion-header>
 
-<ion-content [scrollY]="tab() !== 'gallery'">
-  <div class="wrap" [class.full]="tab() === 'gallery'">
+<ion-content [forceOverscroll]="tab() !== 'about'">
+  <div class="wrap">
     @if (error()) {
       <div role="alert" class="alert alert-error alert-soft m-5">角色介紹暫時無法載入，請稍後再試。</div>
     } @else if (doc(); as d) {
       <!-- 認識卡尼 -->
       <section id="kani-panel-about" role="tabpanel" aria-labelledby="kani-tab-about" class="panel about" [hidden]="tab() !== 'about'">
-        <div class="cover">
-          <span class="ring" aria-hidden="true"></span>
-          <img class="cover-img" [src]="img + 'hero.webp'" width="1400" height="1600" alt="卡尼張開雙手、開心跳起來" />
-          <span class="spark s1" aria-hidden="true">✦</span>
-          <span class="spark s2" aria-hidden="true">✦</span>
-          <span class="spark s3" aria-hidden="true">✦</span>
-        </div>
-        <div class="identity">
+        <div class="feature" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="swipeEnd($event)">
+          <div
+            #stage
+            class="model"
+            [class.is-3d]="is3d()"
+            [class.is-still]="shownMode() === 'still'"
+            [attr.data-clip]="clip()"
+            [attr.data-expression]="expression()"
+          >
+            <img class="still" [class.wide]="clip() === 'peek'" [src]="stillSrc()" width="1520" height="1200" draggable="false" [alt]="'卡尼：' + label()" />
+            <div class="gl" aria-label="卡尼 3D 模型，左右拖曳可旋轉，雙指或滾輪可縮放"></div>
+            @if (viewerState() === 'loading' && shownMode() === '3d') {
+              <span class="loading-tag"><span class="loading loading-spinner loading-xs"></span>3D 載入中</span>
+            }
+          </div>
           <h2 class="name">
             <strong>{{ d.name }}</strong><span lang="en">{{ d.nameEn }}</span>
           </h2>
-          <p class="role">{{ d.role }}</p>
-          <dl class="facts">
-            @for (f of d.facts; track f.label) {
-              <div>
-                <dt>{{ f.label }}</dt>
-                <dd>{{ f.value }}</dd>
-              </div>
-            }
-          </dl>
+          <button type="button" class="info" aria-haspopup="dialog" (click)="openIntro()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>詳細介紹
+          </button>
+          @if (viewerState() === 'error') {
+            <p class="note3d">這支手機不支援3D顯示。</p>
+          }
         </div>
-      </section>
-
-      <!-- 表情動作 -->
-      <section id="kani-panel-gallery" role="tabpanel" aria-labelledby="kani-tab-gallery" class="panel gallery" [hidden]="tab() !== 'gallery'">
-        @if (current(); as it) {
-          <div class="feature" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="swipeEnd($event)">
-            <div
-              #stage
-              class="model"
-              [class.is-3d]="viewerState() === 'ready'"
-              [attr.data-clip]="shown().clip || null"
-              [attr.data-expression]="shown().expression || null"
-            >
-              <img
-                class="still"
-                [src]="img + prefix() + it.key + '.webp'"
-                [attr.width]="kind() === 'pose' ? 900 : 640"
-                [attr.height]="kind() === 'pose' ? 1100 : 640"
-                draggable="false"
-                [alt]="'卡尼' + (kind() === 'pose' ? '動作' : '表情') + '：' + it.label"
-              />
-              <div class="gl" aria-label="卡尼 3D 模型，左右拖曳可旋轉，雙指或滾輪可縮放"></div>
-              @if (viewerState() === 'loading') {
-                <span class="loading-tag"><span class="loading loading-spinner loading-xs"></span>3D 載入中</span>
-              }
+        <div class="controls">
+          <div class="switches">
+            <div class="switcher" role="group" aria-label="挑選類別">
+              <button type="button" [attr.aria-pressed]="pickKind() === 'expr'" (click)="pickKind.set('expr')">表情</button>
+              <button type="button" [attr.aria-pressed]="pickKind() === 'pose'" (click)="pickKind.set('pose')">動作</button>
             </div>
-            <div class="picks">
-              <button type="button" class="pick" aria-haspopup="dialog" (click)="openPicker('expr')">
-                <small>表情</small>{{ expressionNow()?.label }}
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-              <button type="button" class="pick" aria-haspopup="dialog" (click)="openPicker('pose')">
-                <small>動作</small>{{ poseNow()?.label ?? '待機' }}
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
+            <div class="switcher" role="group" aria-label="顯示方式">
+              <button type="button" [attr.aria-pressed]="shownMode() === '3d'" (click)="setMode('3d')">3D</button>
+              <button type="button" [attr.aria-pressed]="shownMode() === 'still'" (click)="setMode('still')">靜態</button>
             </div>
-            <button type="button" class="expand" [attr.aria-label]="'放大' + it.label + '的算圖'" (click)="zoomCurrent()">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
-            </button>
-            @if (viewerState() === 'error') {
-              <p class="note3d">這支手機不支援3D顯示。</p>
-            }
           </div>
-        }
+          <app-kani-strip [doc]="d" [kind]="pickKind()" [selected]="pickKind() === 'expr' ? expression() : clip()" (choose)="choose(pickKind(), $event.key)" />
+        </div>
       </section>
 
       <!-- 造型細節 -->
@@ -181,37 +148,22 @@
   </div>
 
   @if (doc(); as d) {
-    <dialog #pickerDialog class="modal modal-bottom sm:modal-middle" aria-label="挑選表情與動作">
-      <div class="modal-box picker-box">
-        <div class="switcher" role="group" aria-label="圖集類別">
-          <button type="button" [attr.aria-pressed]="pickerKind() === 'expr'" (click)="pickerKind.set('expr')">
-            表情 <small>{{ d.expressions.length }}</small>
-          </button>
-          <button type="button" [attr.aria-pressed]="pickerKind() === 'pose'" (click)="pickerKind.set('pose')">
-            動作 <small>{{ d.poses.length }}</small>
-          </button>
-        </div>
-        <ul class="thumbs" [class.poses]="pickerKind() === 'pose'" [attr.aria-label]="pickerKind() === 'expr' ? '表情列表' : '動作列表'">
-          @for (it of pickerList(); track it.key; let i = $index) {
-            <li>
-              <button type="button" [attr.aria-pressed]="it.key === pickedKey()" (click)="choose(pickerKind(), i)">
-                <span class="mini">
-                  <img
-                    [src]="img + (pickerKind() === 'expr' ? 'expr_' : 'pose_') + it.key + '.webp'"
-                    [attr.width]="pickerKind() === 'pose' ? 900 : 640"
-                    [attr.height]="pickerKind() === 'pose' ? 1100 : 640"
-                    loading="lazy"
-                    decoding="async"
-                    alt=""
-                  />
-                </span>
-                {{ it.label }}
-              </button>
-            </li>
+    <dialog #introDialog class="modal modal-middle" aria-labelledby="kani-intro-name">
+      <div class="modal-box intro-box">
+        <h2 id="kani-intro-name" class="name">
+          <strong>{{ d.name }}</strong><span lang="en">{{ d.nameEn }}</span>
+        </h2>
+        <p class="role">{{ d.role }}</p>
+        <dl class="facts">
+          @for (f of d.facts; track f.label) {
+            <div>
+              <dt>{{ f.label }}</dt>
+              <dd>{{ f.value }}</dd>
+            </div>
           }
-        </ul>
+        </dl>
         <form method="dialog" class="mt-4 flex justify-center">
-          <button class="btn btn-neutral btn-sm">關閉</button>
+          <button class="btn btn-neutral">關閉</button>
         </form>
       </div>
       <form method="dialog" class="modal-backdrop"><button aria-label="關閉">close</button></form>

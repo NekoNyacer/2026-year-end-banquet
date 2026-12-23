@@ -1,19 +1,153 @@
 ion-content.dark {
   --background: var(--color-navy-deep);
 }
-/* 拍照畫面底：和各分頁頁首同款的深藍底＋放射光芒（光芒中心放在預覽後方） */
+/* 滿版舞台：相機預覽／照片鋪滿整個畫面，按鈕浮在上面 */
+.stage {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+/* 相機開啟前、以及照片沒蓋滿時的底：深藍底＋放射光芒 */
 .camera-bg {
   background:
     repeating-conic-gradient(from -18deg at 50% 42%, rgba(245, 185, 66, 0.11) 0 8deg, transparent 8deg 17deg),
     linear-gradient(150deg, var(--color-navy-deep), var(--color-navy) 62%, #0f4871);
 }
-.camera-preview {
-  width: min(100%, max(170px, calc(75svh - 225px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
+/* 浮動控制列：空白處不擋住底下照片的拖曳與縮放 */
+.float-top,
+.float-bottom {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  padding-inline: 16px;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+.float-top {
+  top: 0;
+  gap: 8px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+.float-bottom {
+  bottom: 0;
+  gap: 14px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+.float-top :is(a, button),
+.float-bottom :is(button, .result) {
+  pointer-events: auto;
+}
+/* 上下加深，亮的畫面上也看得清楚文字 */
+.stage::before,
+.stage::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.stage::before {
+  top: 0;
+  z-index: 1;
+  height: calc(env(safe-area-inset-top, 0px) + 110px);
+  background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+}
+.stage::after {
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom, 0px) + 230px);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+}
+.float-top,
+.float-bottom {
+  z-index: 2;
+}
+.float-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 14px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+}
+/* 照片依輸出比例放到最大；相機拍的照片和畫面同比例，會剛好滿版 */
+.editor-area {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.editor {
+  position: relative; /* 卡尼以這塊照片為基準，不是整個畫面 */
+  grid-area: 1 / 1;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+}
+/* 卡尼的去背圖：位置和大小以畫面為基準（cqw／cqh） */
+.kani-layer {
+  overflow: hidden;
+  container-type: size;
+}
+.kani {
+  position: absolute;
+  max-width: none;
+}
+/* 卡尼的控制按鈕：靠右一排，單手拇指按得到 */
+.rail {
+  position: absolute;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rail-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rail-btn.on {
+  color: #251916;
+  background: #f8cd80;
+}
+.rail-note {
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 11px;
+  text-align: center;
+}
+/* 表情／動作的小圖列（app-kani-strip）：貼齊畫面左右邊 */
+.strip {
+  margin-inline: -16px;
 }
 .dark .hood-toggle {
   color: #fff3d6;
   border-color: #e5bc73;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.45);
 }
 .dark .hood-toggle[aria-pressed='true'] {
   color: #251916;

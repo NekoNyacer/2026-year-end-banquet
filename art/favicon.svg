@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+  <!-- 分頁圖示：卡尼胸前的資訊板塊勳章。標誌照 3D 勳章描的，線條加粗、珠子省略，16px 才看得清楚。輸出成 apps/web/public/favicon.png（64×64） -->
+  <circle cx="600" cy="600" r="600" fill="#a8640f" />
+  <circle cx="600" cy="600" r="566" fill="#f6b443" />
+  <circle cx="600" cy="600" r="506" fill="#142c5a" />
+  <g transform="translate(600 600) scale(1.1) translate(-600 -590)" fill="none" stroke="#fff" stroke-width="66" stroke-linejoin="miter">
+    <path d="M630 863A305 305 0 1 0 468 834V600L387 523" />
+    <path d="M495 457H752L912 302M630 457V970" />
+  </g>
+</svg>

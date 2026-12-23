@@ -264,11 +264,11 @@ export class MapPage implements OnDestroy {
   protected readonly tabNav = inject(TabNav);
   protected readonly tabTransition = tabTransition;
   protected readonly tiles: Tile[] = [
-    { path: '/seats', label: '座位表', img: 'assets/img/signpost.png', tab: 'seats' },
-    { path: '/menu', label: '桌菜菜單', img: 'assets/img/balloon.png', tab: 'menu' },
-    { path: '/winners', label: '得獎名單', img: 'assets/img/ferris-wheel.png', tab: 'winners' },
-    { path: '/profile', label: '角色介紹', img: 'assets/img/sheep-face.png' },
-    { path: '/photo', label: '吉祥物拍照', img: 'assets/img/camera.svg', wide: true },
+    { path: '/seats', label: '你的桌次', img: 'assets/img/signpost.png', tab: 'seats' },
+    { path: '/menu', label: '美味菜單', img: 'assets/img/balloon.png', tab: 'menu' },
+    { path: '/winners', label: '中獎名單', img: 'assets/img/ferris-wheel.png', tab: 'winners' },
+    { path: '/profile', label: '認識卡尼', img: 'assets/img/sheep-face.webp' },
+    { path: '/photo', label: '來拍張照片吧！', img: 'assets/img/camera.svg', wide: true },
   ];
 
   private readonly schedule = signal<ScheduleDoc | null>(null);

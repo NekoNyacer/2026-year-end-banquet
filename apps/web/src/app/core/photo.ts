@@ -46,6 +46,12 @@ export function limitLongSide(size: Size, maxLong = 2048): Size {
   return { w: Math.round(size.w * k), h: Math.round(size.h * k) };
 }
 
+/** 輸出尺寸跟著預覽畫面的比例（所見即所得）：短邊 shortSide，長邊最多 maxLong */
+export function outputSizeFor(view: Size, shortSide = 1080, maxLong = 2400): Size {
+  const k = shortSide / Math.min(view.w, view.h);
+  return limitLongSide({ w: Math.round(view.w * k), h: Math.round(view.h * k) }, maxLong);
+}
+
 /**
  * 左右滑動判斷（切換相框用）：+1＝下一個（手指向左滑）、-1＝上一個、0＝不算滑動。
  * 位移太短、或比較像上下滑動（垂直位移 × 1.5 超過水平位移）都不算。

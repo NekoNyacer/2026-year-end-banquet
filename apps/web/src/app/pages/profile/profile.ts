@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Location } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { IonContent, IonHeader, IonRouterLinkWithHref, type ViewWillLeave } from '@ionic/angular';
-import { loadContent, type KaniDoc, type KaniItem } from '../../core/content';
+import { ActivatedRoute } from '@angular/router';
+import { IonContent, IonHeader, type ViewWillLeave } from '@ionic/angular';
+import { loadContent, type KaniDoc } from '../../core/content';
+import { KaniStrip, type KaniKind } from '../../shared/kani-strip';
+import { PageHeader } from '../../shared/page-header';
 import type { KaniViewer } from './kani-viewer';
 
 interface Swatch {
@@ -18,12 +20,11 @@ interface Zoom {
   h: number;
 }
 
-type TabKey = 'about' | 'gallery' | 'style';
-type Kind = 'expr' | 'pose';
+type TabKey = 'about' | 'style';
+type Mode = '3d' | 'still';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'about', label: '認識卡尼' },
-  { key: 'gallery', label: '表情動作' },
   { key: 'style', label: '造型細節' },
 ];
 
@@ -38,21 +39,22 @@ const PINS: Record<string, { side: 'left' | 'right'; top: number }> = {
 /** 標記點在正面算圖（turnaround_front.webp）上的位置（％） */
 const SPOTS: Record<string, [number, number]> = {
   medallion: [50, 54],
-  ear: [79, 22],
-  wool: [38, 13],
-  cuff: [85, 60],
+  ear: [80, 22],
+  wool: [40, 15],
+  cuff: [84, 54],
 };
 
 /**
- * 角色介紹（卡尼）：照 Kani-Wireframe.html 分成三個分頁——認識卡尼／表情動作／造型細節。
- * 「表情動作」是鎖住不捲動的滿版 three.js 3D 模型（打開該分頁才載入）：上方浮動按鈕開彈窗挑表情／動作；
- * 載入前或不支援 WebGL 時顯示算圖（左右滑換圖）。
- * 「造型細節」是靜態正面算圖加四個固定標記。
+ * 角色介紹（卡尼）：分成兩個分頁——認識卡尼／造型細節。頁首與底部導覽列和其他分頁頁面相同。
+ * 「認識卡尼」固定一個畫面、不捲動：上面是 three.js 3D 模型（動態載入），下面用橫向小圖列挑表情／動作，並可切換 3D／靜態；
+ * 名字以外的介紹放在畫面中央的彈窗。
+ * 選「靜態」、3D 載入前或不支援 WebGL 時顯示算圖（左右滑換圖）；算圖和 3D 同一個鏡頭，切換時大小位置不變。
+ * 「造型細節」是靜態正面圖加四個固定標記（圖由 scripts/kani-render-stills.mjs 產生）。
  * 文字在 assets/content/kani.json，圖片在 assets/kani/img（Blender 算圖），3D 素材在 assets/kani/3d。
  */
 @Component({
   selector: 'app-profile',
-  imports: [IonHeader, IonContent, RouterLink, IonRouterLinkWithHref],
+  imports: [IonHeader, IonContent, KaniStrip, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile.html',
   styleUrl: './profile.css',
@@ -68,45 +70,38 @@ export class Profile implements OnDestroy, ViewWillLeave {
   protected readonly palette = signal<Swatch[]>([]);
   protected readonly paletteOpen = signal(false);
 
-  // 分頁（網址 ?tab=gallery 可直接打開某一頁）
+  // 分頁（網址 ?tab=style 可直接打開造型細節）
   protected readonly tab = signal<TabKey>('about');
 
-  // 表情動作
-  /** 最後一次挑的是表情還是動作（決定算圖顯示哪一張） */
-  protected readonly kind = signal<Kind>('expr');
-  private readonly picks = signal<Record<Kind, number>>({ expr: 0, pose: 0 });
-  protected readonly list = computed(() => this.itemsOf(this.kind()));
-  protected readonly index = computed(() => this.picks()[this.kind()]);
-  protected readonly current = computed(() => this.list()[this.index()]);
-  protected readonly prefix = computed(() => (this.kind() === 'expr' ? 'expr_' : 'pose_'));
+  // 表情與動作
+  /** 目前的動作；'idle'＝站好 */
+  protected readonly clip = signal('idle');
+  protected readonly expression = signal('wink');
+  /** 小圖列正在挑表情還是動作 */
+  protected readonly pickKind = signal<KaniKind>('expr');
+  /** 和 3D 同一個鏡頭的全身算圖 */
+  protected readonly stillSrc = computed(
+    () => this.img + (this.clip() === 'idle' ? `still_expr_${this.expression()}` : `still_pose_${this.clip()}`) + '.webp',
+  );
+  protected readonly label = computed(() => {
+    const d = this.doc();
+    return (d?.poses.find((p) => p.key === this.clip()) ?? d?.expressions.find((e) => e.key === this.expression()))?.label ?? '';
+  });
   private swipeX: number | null = null;
 
-  // 挑表情／動作的彈窗
   private readonly content = viewChild(IonContent);
-  private readonly pickerDialog = viewChild<ElementRef<HTMLDialogElement>>('pickerDialog');
-  protected readonly pickerKind = signal<Kind>('expr');
-  protected readonly pickerList = computed(() => this.itemsOf(this.pickerKind()));
+  private readonly introDialog = viewChild<ElementRef<HTMLDialogElement>>('introDialog');
 
-  // 3D（表情動作分頁）
+  // 3D（認識卡尼分頁）
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   private viewer: KaniViewer | null = null;
   private opening = 0;
   protected readonly viewerState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  /** 3D 模型目前的動作與表情（寫在舞台的 data- 屬性上，方便測試確認） */
-  protected readonly shown = signal({ clip: '', expression: '' });
-  /** 浮動按鈕上顯示的目前表情 */
-  protected readonly expressionNow = computed(() => {
-    const all = this.doc()?.expressions ?? [];
-    // 沒有 3D 時看的是算圖：挑了動作就顯示那張算圖用的表情
-    const key = this.viewerState() === 'ready' ? this.shown().expression : this.poseNow()?.expression;
-    return all.find((e) => e.key === key) ?? all[this.picks().expr];
-  });
-  /** 浮動按鈕上顯示的目前動作；待機（含單次動作播完）時沒有 */
-  protected readonly poseNow = computed(() => {
-    if (this.kind() !== 'pose' || (this.viewerState() === 'ready' && this.shown().clip === 'idle')) return undefined;
-    return this.doc()?.poses[this.picks().pose];
-  });
-  protected readonly pickedKey = computed(() => (this.pickerKind() === 'expr' ? this.expressionNow() : this.poseNow())?.key);
+  private readonly mode = signal<Mode>('3d');
+  /** 切換鈕標示的模式：3D 載入失敗時只能看靜態 */
+  protected readonly shownMode = computed<Mode>(() => (this.viewerState() === 'error' ? 'still' : this.mode()));
+  /** 畫面上看到的是 3D 模型（否則是算圖） */
+  protected readonly is3d = computed(() => this.mode() === '3d' && this.viewerState() === 'ready');
 
   // 造型細節
   protected readonly mark = signal('medallion');
@@ -124,12 +119,11 @@ export class Profile implements OnDestroy, ViewWillLeave {
     if (TABS.some((t) => t.key === q)) this.tab.set(q as TabKey);
     loadContent<KaniDoc>('kani')
       .then((d) => {
-        const wink = d.expressions.findIndex((e) => e.key === 'wink');
-        this.picks.set({ expr: Math.max(0, wink), pose: 0 });
+        if (!d.expressions.some((e) => e.key === this.expression())) this.expression.set(d.expressions[0]?.key ?? '');
         this.mark.set(d.details[0]?.key ?? '');
         this.doc.set(d);
-        // 網址直接開「表情動作」：等舞台元素畫出來再載入 3D
-        if (this.tab() === 'gallery') afterNextRender(() => void this.openViewer(), { injector: this.injector });
+        // 等舞台元素畫出來再載入 3D
+        if (this.tab() === 'about') afterNextRender(() => void this.openViewer(), { injector: this.injector });
       })
       .catch(() => this.error.set(true));
     fetch(`${this.img}palette.json`, { cache: 'no-cache' })
@@ -140,12 +134,12 @@ export class Profile implements OnDestroy, ViewWillLeave {
 
   // ---- 分頁 ----
   protected selectTab(key: TabKey, focus = false): void {
-    // 表情動作鎖住不捲動：切過去前先回頂端，免得沿用別頁捲到一半的位置
-    if (key === 'gallery') void this.content()?.scrollToTop(0);
+    // 換分頁從頂端看起，免得沿用另一頁捲到一半的位置
+    if (key !== this.tab()) void this.content()?.scrollToTop(0);
     this.tab.set(key);
     this.location.replaceState('/profile', key === 'about' ? '' : `tab=${key}`);
     if (focus) document.getElementById(`kani-tab-${key}`)?.focus();
-    if (key === 'gallery') void this.openViewer();
+    if (key === 'about' && this.mode() === '3d') void this.openViewer();
     if (key === 'style') requestAnimationFrame(() => this.drawSpots());
   }
 
@@ -157,61 +151,53 @@ export class Profile implements OnDestroy, ViewWillLeave {
     this.selectTab(TABS[(n + TABS.length) % TABS.length]!.key, true);
   }
 
-  // ---- 表情動作 ----
-  private itemsOf(k: Kind): KaniItem[] {
-    return (k === 'expr' ? this.doc()?.expressions : this.doc()?.poses) ?? [];
+  // ---- 表情與動作 ----
+  protected setMode(m: Mode): void {
+    this.mode.set(m);
+    if (m === '3d') void this.openViewer(); // 還沒載入或上次失敗時（重新）載入
   }
 
-  protected openPicker(k: Kind): void {
-    this.pickerKind.set(k);
-    this.pickerDialog()?.nativeElement.showModal();
+  protected openIntro(): void {
+    this.introDialog()?.nativeElement.showModal();
   }
 
-  protected closePicker(): void {
-    this.pickerDialog()?.nativeElement.close();
-  }
-
-  protected choose(k: Kind, i: number): void {
-    const len = this.itemsOf(k).length;
-    if (!len) return;
-    this.kind.set(k);
-    this.picks.update((p) => ({ ...p, [k]: (i + len) % len }));
+  protected choose(kind: KaniKind, key: string): void {
+    if (kind === 'expr') {
+      this.clip.set('idle');
+      this.expression.set(key);
+    } else {
+      this.clip.set(key);
+      const expression = this.doc()?.poses.find((p) => p.key === key)?.expression;
+      if (expression) this.expression.set(expression);
+    }
     void this.apply();
-    this.closePicker();
   }
 
-  /** 左右滑換圖：只在顯示算圖時（3D 載好後左右滑是轉模型） */
+  /** 左右滑換圖：只在顯示算圖時（看 3D 時左右滑是轉模型） */
   protected swipeStart(ev: PointerEvent): void {
-    this.swipeX = this.viewerState() === 'ready' ? null : ev.clientX;
+    this.swipeX = this.is3d() ? null : ev.clientX;
   }
 
   protected swipeEnd(ev: PointerEvent): void {
     if (this.swipeX === null) return;
     const dx = ev.clientX - this.swipeX;
     this.swipeX = null;
-    if (Math.abs(dx) > 40) this.choose(this.kind(), this.index() + (dx < 0 ? 1 : -1));
-  }
-
-  protected zoomCurrent(): void {
-    const it = this.current();
-    if (!it) return;
-    const pose = this.kind() === 'pose';
-    this.openZoom({ src: this.img + this.prefix() + it.key + '.webp', alt: it.label, w: pose ? 900 : 640, h: pose ? 1100 : 640 });
+    const d = this.doc();
+    if (Math.abs(dx) <= 40 || !d) return;
+    const kind = this.pickKind();
+    const keys = kind === 'expr' ? d.expressions.map((e) => e.key) : ['idle', ...d.poses.map((p) => p.key)];
+    const i = keys.indexOf(kind === 'expr' ? this.expression() : this.clip()) + (dx < 0 ? 1 : -1);
+    this.choose(kind, keys[(i + keys.length) % keys.length]!);
   }
 
   /** 把目前選的表情／動作套到 3D 模型上；臉部貼圖蓋上去後才完成 */
   private apply(): Promise<void> {
     const v = this.viewer;
-    const it = this.current();
-    if (!v || !it) return Promise.resolve();
-    const pose = this.kind() === 'pose' ? (it as KaniDoc['poses'][number]) : null;
-    const clip = pose ? pose.key : 'idle';
-    const expression = pose ? (pose.expression ?? this.shown().expression) : it.key;
+    if (!v) return Promise.resolve();
     // 播動作時退回整隻入鏡（跳躍、探頭才不會跑出畫面）；只換表情就保留目前的縮放
-    v.turnTo(0, !!pose);
-    v.play(clip);
-    this.shown.set({ clip, expression });
-    return v.setExpression(expression);
+    v.turnTo(0, this.clip() !== 'idle');
+    v.play(this.clip());
+    return v.setExpression(this.expression());
   }
 
   protected async openViewer(): Promise<void> {
@@ -225,8 +211,8 @@ export class Profile implements OnDestroy, ViewWillLeave {
       const v = await KaniViewer.create(host.querySelector('.gl') as HTMLElement);
       if (run !== this.opening) return v.dispose(); // 載入途中已離開頁面
       this.viewer = v;
-      // 單次動作播完會自己淡回待機（從彈窗再點一次同一個動作可重播）
-      v.onClipChange = (clip) => this.shown.update((x) => ({ ...x, clip }));
+      // 單次動作播完會自己淡回待機（再點一次同一個動作可重播）
+      v.onClipChange = (clip) => this.clip.set(clip);
       await this.apply(); // 臉換好再掀開 3D，免得先閃一下內建的表情
       if (run === this.opening) this.viewerState.set('ready');
     } catch (e) {
@@ -283,13 +269,13 @@ export class Profile implements OnDestroy, ViewWillLeave {
   ionViewWillLeave(): void {
     this.closeViewer();
     this.closeZoom();
-    this.closePicker();
+    this.introDialog()?.nativeElement.close();
   }
 
   ionViewDidEnter(): void {
     window.addEventListener('resize', this.onResize);
-    // 返回這頁時（Ionic 會沿用頁面），若停在表情動作就重新載入 3D
-    if (this.tab() === 'gallery' && this.doc()) void this.openViewer();
+    // 返回這頁時（Ionic 會沿用頁面），若正在看 3D 就重新載入
+    if (this.tab() === 'about' && this.mode() === '3d' && this.doc()) void this.openViewer();
   }
 
   ionViewDidLeave(): void {

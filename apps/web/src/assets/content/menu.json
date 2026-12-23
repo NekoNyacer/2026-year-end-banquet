@@ -1,11 +1,23 @@
 {
   "updatedAt": "2026-12-17T15:00:00+08:00",
-  "note": "上菜順序僅供參考，請依現場人員為主",
+  "note": "順序僅供參考，請依現場為主",
   "regions": [
     {
       "id": "north",
       "label": "北部",
-      "dishes": []
+      "dishes": [
+        { "order": 1, "name": "和風磯煮鮮鮑沙律" },
+        { "order": 2, "name": "菜膽干貝燉翅唇" },
+        { "order": 3, "name": "南洋金磚蝦佐鍋巴" },
+        { "order": 4, "name": "香檸焗烤扇貝" },
+        { "order": 5, "name": "清蒸石斑魚" },
+        { "order": 6, "name": "迷迭香脆皮雞" },
+        { "order": 7, "name": "XO荷塘水月" },
+        { "order": 8, "name": "胡椒肉骨茶魚胗燉子排" },
+        { "order": 9, "name": "櫻花蝦糯米飯" },
+        { "order": 10, "name": "蜜汁叉燒酥" },
+        { "order": 11, "name": "Haagen-Dazs" }
+    ]
     },
     {
       "id": "central",

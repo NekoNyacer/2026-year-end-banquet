@@ -1,10 +1,11 @@
 /**
- * 卡尼 3D 檢視器（three.js）——「表情動作」分頁用。
- * 這個檔案只會在打開「表情動作」分頁時動態載入，three.js 不進首屏 bundle。
+ * 卡尼 3D 檢視器（three.js）——角色介紹頁「認識卡尼」與拍照頁（合照）用。
+ * 這個檔案只會在打開「認識卡尼」、或拍照頁加入卡尼時動態載入，three.js 不進首屏 bundle。
  * 素材：assets/kani/3d/（starsheep.glb、13 張臉部小圖、manifest.json，來自 StarSheep three.js 素材包 1218）。
  *
  * - 左右拖曳旋轉（鎖住上下角度）、雙指或滾輪縮放；鏡頭依畫面比例自動取景，預設整隻入鏡，最多放大 MAX_ZOOM 倍。
  * - 選表情＝只換臉（身體貼圖用模型內建那張，臉部小圖蓋上去）；選動作＝播該動作，播完淡回待機。
+ * - 拍照頁用 createStill：沒有動畫迴圈，換動作或表情時才用 renderStill 算一張去背圖，平常不耗效能。
  * - 動畫資料用未壓縮的關鍵影格（壓縮版的量化會讓骨頭每格微微抖動，見 assets/kani/3d/README.md）。
  */
 import {
@@ -34,6 +35,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { KANI_SPRITE } from '../../core/kani-pose';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -71,16 +73,20 @@ const FIT_HALF_WIDTH = 0.57;
 const WIDE_CLIPS: Record<string, number> = { peek: 0.66, peek_left: 0.66 }; // 探頭會歪到 0.63，播放時鏡頭暫時退一點
 const FIT_BOTTOM = -0.08;
 const FIT_TOP = 1.17;
-const TOP_INSET = 64; // 畫面上方浮動按鈕的高度（px），模型排在按鈕下面
+const STILL_DISTANCE = 4; // 去背圖的鏡頭距離（公尺），約是合照時的距離
+const STILL_PX_PER_METRE = 1100;
+/** 去背圖停在動作的第幾秒（最好看的那一格）；沒列到的停在一半 */
+const STILL_TIME: Record<string, number> = { idle: 0.4, cheer_jump: 0.63, bow: 0.5, offer_ticket: 0.9, peek: 1 };
+const TOP_INSET = 16; // 上方留白（px）。取景範圍和這個值，profile.css 的 .still 也要一致，切換 3D／靜態才不會跳
 
 export class KaniViewer {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1, 0.05, 50);
-  private readonly controls: OrbitControls;
+  private readonly controls: OrbitControls | null = null; // 靜態圖模式沒有
   private readonly timer = new Timer();
-  private readonly resize: ResizeObserver;
-  private readonly visibility: IntersectionObserver;
+  private readonly resize: ResizeObserver | null = null;
+  private readonly visibility: IntersectionObserver | null = null;
   private readonly texLoader = new TextureLoader();
   private readonly faces = new Map<string, Promise<Texture | null>>();
   private readonly faceUniforms = {
@@ -89,6 +95,7 @@ export class KaniViewer {
     kaniFaceOn: { value: 0 },
   };
   private faceRequest = 0;
+  private stillRequest = 0;
   private fitDistance = 0;
   private envTexture: Texture | null = null;
   private mixer: AnimationMixer | null = null;
@@ -101,11 +108,11 @@ export class KaniViewer {
   onClipChange: (name: string) => void = () => undefined;
 
   private constructor(
-    private readonly host: HTMLElement,
+    private readonly host: HTMLElement | null, // null＝靜態圖模式
     readonly manifest: KaniManifest,
   ) {
     const r = (this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }));
-    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    r.setPixelRatio(host ? Math.min(devicePixelRatio, 2) : 1);
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = NeutralToneMapping;
     r.toneMappingExposure = 0.8;
@@ -113,7 +120,6 @@ export class KaniViewer {
     r.shadowMap.type = PCFShadowMap;
     const cv = r.domElement;
     cv.style.display = 'block';
-    host.appendChild(cv);
 
     // 光源：RoomEnvironment 當環境光（金屬勳章、金邊才有反光），再加暖色主光、補光、輪廓光，接近 Blender 算圖的亮度
     const pmrem = new PMREMGenerator(r);
@@ -137,10 +143,24 @@ export class KaniViewer {
     const rim = new DirectionalLight('#ffffff', 0.9);
     rim.position.set(-0.8, 2.2, -2.6);
     this.scene.add(rim);
-    const ground = new Mesh(new CircleGeometry(0.9, 48), new ShadowMaterial({ opacity: 0.18, color: new Color('#5a4030') }));
+    const ground = new Mesh(new CircleGeometry(0.9, 48), new ShadowMaterial({ opacity: host ? 0.18 : 0.3, color: new Color('#5a4030') }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
+
+    if (!host) {
+      const { left, right, top, bottom } = KANI_SPRITE;
+      const w = Math.round((right - left) * STILL_PX_PER_METRE);
+      const h = Math.round((top - bottom) * STILL_PX_PER_METRE);
+      r.setSize(w, h, false);
+      // 鏡頭對著腳，再裁出去背圖要的範圍
+      this.camera.position.setFromSphericalCoords(STILL_DISTANCE, POLAR, 0);
+      this.camera.lookAt(0, 0, 0);
+      const full = 2 * STILL_DISTANCE * Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * STILL_PX_PER_METRE;
+      this.camera.setViewOffset(full, full, full / 2 + left * STILL_PX_PER_METRE, full / 2 - top * STILL_PX_PER_METRE, w, h);
+      return;
+    }
+    host.appendChild(cv);
 
     const c = (this.controls = new OrbitControls(this.camera, cv));
     c.target.set(0, (FIT_TOP + FIT_BOTTOM) / 2, 0);
@@ -158,7 +178,15 @@ export class KaniViewer {
     this.visibility.observe(host);
   }
 
-  static async create(host: HTMLElement): Promise<KaniViewer> {
+  static create(host: HTMLElement): Promise<KaniViewer> {
+    return KaniViewer.open(host);
+  }
+
+  static createStill(): Promise<KaniViewer> {
+    return KaniViewer.open(null);
+  }
+
+  private static async open(host: HTMLElement | null): Promise<KaniViewer> {
     const res = await fetch(`${BASE}manifest.json`);
     if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
     const manifest = (await res.json()) as KaniManifest;
@@ -243,6 +271,28 @@ export class KaniViewer {
     this.active = next;
   }
 
+  /**
+   * 靜態圖模式：擺好姿勢、換好臉，算一張去背圖（範圍見 KANI_SPRITE）。
+   * 期間又選了別的、或已關閉時回傳 null。
+   */
+  async renderStill(clip: string, expression: string): Promise<HTMLCanvasElement | null> {
+    const request = ++this.stillRequest;
+    await this.setExpression(expression);
+    const action = this.actions[clip];
+    if (request !== this.stillRequest || this.disposed || !action || !this.mixer) return null;
+    this.mixer.stopAllAction();
+    action.reset().play();
+    action.time = STILL_TIME[clip] ?? action.getClip().duration / 2;
+    this.mixer.update(0);
+    this.renderer.render(this.scene, this.camera);
+    const src = this.renderer.domElement;
+    const out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    out.getContext('2d')!.drawImage(src, 0, 0);
+    return out;
+  }
+
   /** 只換臉：小圖下載好才蓋上去，還沒好之前維持目前的表情 */
   async setExpression(key: string): Promise<void> {
     const request = ++this.faceRequest;
@@ -276,6 +326,7 @@ export class KaniViewer {
 
   /** 鏡頭平滑轉到某個水平角度（0＝正面）；resetZoom 時一併退回整隻入鏡 */
   turnTo(az = 0, resetZoom = false): void {
+    if (!this.controls) return;
     const from = this.controls.getAzimuthalAngle();
     const delta = Math.atan2(Math.sin(az - from), Math.cos(az - from)); // 走最短的方向
     const dist = this.controls.getDistance();
@@ -287,9 +338,9 @@ export class KaniViewer {
     if (this.disposed) return;
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
-    this.visibility.disconnect();
-    this.resize.disconnect();
-    this.controls.dispose();
+    this.visibility?.disconnect();
+    this.resize?.disconnect();
+    this.controls?.dispose();
     this.mixer?.stopAllAction();
     disposeTree(this.scene);
     this.faces.forEach((face) => void face.then((tex) => tex?.dispose()));
@@ -300,6 +351,7 @@ export class KaniViewer {
   }
 
   private fit(): void {
+    if (!this.host || !this.controls) return;
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false);
@@ -320,6 +372,7 @@ export class KaniViewer {
   }
 
   private place(az: number, dist: number): void {
+    if (!this.controls) return;
     this.camera.position.setFromSphericalCoords(dist, POLAR, az).add(this.controls.target);
   }
 
@@ -339,7 +392,7 @@ export class KaniViewer {
       this.place(tr.from + (tr.to - tr.from) * k, tr.dist + (tr.toDist - tr.dist) * k);
       if (tr.t >= 1) this.turn = null;
     }
-    this.controls.update();
+    this.controls?.update();
     this.renderer.render(this.scene, this.camera);
   }
 }

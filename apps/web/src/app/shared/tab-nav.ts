@@ -9,8 +9,8 @@ export type TabKey = 'schedule' | 'menu' | 'map' | 'winners' | 'seats';
 /** 底部導覽列由左到右的順序；換分頁時依這個順序決定新頁面從哪一側滑入 */
 export const TAB_ORDER: readonly TabKey[] = ['schedule', 'menu', 'map', 'winners', 'seats'];
 
-/** 不在導覽列上、但導覽列要標示成某個分頁的頁面（賓果頁掛在主舞台底下） */
-const SUBPAGE_TAB: Record<string, TabKey | undefined> = { bingo: 'map' };
+/** 不在導覽列上、但導覽列要標示成某個分頁的頁面（賓果、角色介紹掛在主舞台底下） */
+const SUBPAGE_TAB: Record<string, TabKey | undefined> = { bingo: 'map', profile: 'map' };
 
 const prefersReducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -55,7 +55,7 @@ export class TabNav {
 
   /**
    * 換分頁。點目前所在的分頁：停在分頁首頁就捲回頂端；
-   * 在分頁底下的子頁（賓果）就退回分頁首頁（同 iOS 原生分頁列）。
+   * 在分頁底下的子頁（賓果、角色介紹）就退回分頁首頁（同 iOS 原生分頁列）。
    */
   go(to: TabKey): Promise<boolean> | void {
     const sameTab = to === this.active();

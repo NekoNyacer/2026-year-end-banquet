@@ -166,7 +166,10 @@ if (kani) {
       if (!isStr(it?.key) || !isStr(it?.label)) return err(f, `${at} 需要 key、label 兩個非空字串`);
       if (keys.has(it.key)) err(f, `${g} 的 key 重複：${it.key}`);
       keys.add(it.key);
-      if (!existsSync(`${imgDir}${prefix}_${it.key}.webp`)) err(f, `${at}（${it.label}）找不到圖檔 assets/kani/img/${prefix}_${it.key}.webp`);
+      // 表情與動作另有一張角色介紹頁「靜態」用的全身圖
+      for (const file of [`${prefix}_${it.key}.webp`, ...(g === 'details' ? [] : [`still_${prefix}_${it.key}.webp`])]) {
+        if (!existsSync(imgDir + file)) err(f, `${at}（${it.label}）找不到圖檔 assets/kani/img/${file}`);
+      }
     });
   }
 }

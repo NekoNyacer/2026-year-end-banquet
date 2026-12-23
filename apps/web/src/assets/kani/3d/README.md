@@ -19,3 +19,5 @@
   想在模型上直接畫：Blender 開 `art/kani/paint.blend` 切到 Texture Paint 分頁，畫完在圖片視窗按 Alt+S 存回 `body.png`。
   重跑 `kani-fix-anim.mjs` 產生的模型帶的是素材包原版貼圖，之後要再執行一次 `kani-body-texture.py`。
 - `manifest.json`：素材包 manifest 的主角部分（動作名稱、秒數、表情），外加腳本寫入的 `texture_size`、`face_rect`。
+- 模型、身體貼圖或臉部小圖換過之後，執行 `node scripts/kani-render-stills.mjs` 重畫 `../img` 的靜態圖（表情、動作、造型細節）和頭像 `../../img/sheep-face.webp`，
+  並視需要更新 `../img/palette.json` 的配色色票。

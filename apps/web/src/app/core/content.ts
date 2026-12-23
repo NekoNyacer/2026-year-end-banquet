@@ -92,7 +92,7 @@ export interface VenueDoc {
 }
 
 export interface KaniItem {
-  /** 對應圖檔 assets/kani/img/<前綴>_<key>.webp */
+  /** 對應圖檔 assets/kani/img/<前綴>_<key>.webp（表情、動作另有全身的 still_<前綴>_<key>.webp） */
   key: string;
   label: string;
   desc?: string;

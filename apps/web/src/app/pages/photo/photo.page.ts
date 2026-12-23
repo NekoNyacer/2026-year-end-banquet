@@ -1,9 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, OnDestroy, afterNextRender, effect, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, afterNextRender, computed, effect, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonContent, IonRouterLinkWithHref } from '@ionic/angular';
 import { environment } from '../../../environments/environment';
+import { loadContent, type KaniDoc } from '../../core/content';
 import { loadPhotoImage } from '../../core/frame-image';
+import { KANI_START, clampKani, dragKani, hitsKani, kaniRect, type KaniPose } from '../../core/kani-pose';
 import { PhotoFaceDetector, type PhotoFace } from '../../core/photo-faces';
 import { SheepHoodRenderer } from '../../core/sheep-hood';
 import {
@@ -11,10 +13,13 @@ import {
   clampTransform,
   coverTransform,
   limitLongSide,
+  outputSizeFor,
   zoomAt,
   type PhotoTransform,
   type Size,
 } from '../../core/photo';
+import { KaniStrip, type KaniKind } from '../../shared/kani-strip';
+import type { KaniViewer } from '../profile/kani-viewer';
 
 type Stage = 'camera' | 'edit';
 type Source = ImageBitmap | HTMLCanvasElement;
@@ -22,17 +27,20 @@ type Source = ImageBitmap | HTMLCanvasElement;
 const MAX_SOURCE_LONG = 2400;
 const JPEG_QUALITY = 0.9;
 const LIVE_HOOD_LONG_SIDE = 900;
-const LIVE_HOOD_INTERVAL = 125;
-const OUT_SIZE: Size = { w: 1080, h: 1440 };
+/** 預覽時每次偵測至少間隔這麼久；手機較慢時再拉長，偵測最多佔三分之一的時間 */
+const LIVE_HOOD_INTERVAL = 250;
+/** 相簿照片的輸出尺寸；相機拍的照片改用預覽畫面的比例，拍到的就是看到的 */
+const ALBUM_OUT_SIZE: Size = { w: 1080, h: 1440 };
 const HOOD_SRC = 'assets/frames/sheep-hood-3d.png';
 
 /**
  * 吉祥物相框拍照（規格 §5.7、§5.8）：純前端 canvas 合成，全程不上傳。
  * 相機預覽可鏡像，輸出不鏡像；相機不可用時改用選擇相片。
+ * 3D 卡尼疊在相機畫面上（iPhone 的 Safari 沒有 WebXR，兩種手機都用同一套做法）：位置是相對畫面，不是釘在地板上。
  */
 @Component({
   selector: 'app-photo-page',
-  imports: [IonContent, RouterLink, IonRouterLinkWithHref, NgTemplateOutlet],
+  imports: [IonContent, RouterLink, IonRouterLinkWithHref, KaniStrip, NgTemplateOutlet],
   templateUrl: './photo.page.html',
   styleUrl: './photo.page.css',
 })
@@ -60,12 +68,35 @@ export class PhotoPage implements OnDestroy {
   private sourceRequest = 0;
   private editRevision = 0;
   private readonly source = signal<Source | null>(null);
+  protected readonly outSize = signal<Size>(ALBUM_OUT_SIZE);
   private faceDetector?: Promise<PhotoFaceDetector>;
   private hoodImage?: Promise<HTMLImageElement>;
   private readonly hoodRenderer = new SheepHoodRenderer();
   private readonly transform = signal<PhotoTransform>({ scale: 1, x: 0, y: 0 });
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
+
+  // 3D 卡尼
+  protected readonly kaniOn = signal(false);
+  protected readonly kaniState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  protected readonly kaniDoc = signal<KaniDoc | null>(null);
+  protected readonly kaniPick = signal<KaniKind | null>(null);
+  protected readonly kaniClip = signal('idle');
+  protected readonly kaniFace = signal('happy');
+  protected readonly kaniMoved = signal(false);
+  private kaniFaceChosen = false;
+  private readonly kaniPose = signal<KaniPose>(KANI_START);
+  /** 去背圖在畫面上的位置：以畫面高 100 為單位（CSS 的 cqh），x 另加畫面寬的比例 */
+  protected readonly kaniBox = computed(() => {
+    const p = this.kaniPose();
+    const r = kaniRect({ ...p, x: 0 }, { w: 0, h: 100 });
+    return { left: `calc(${p.x * 100}cqw + ${r.x}cqh)`, top: `${r.y}cqh`, width: `${r.w}cqh`, height: `${r.h}cqh` };
+  });
+  protected readonly kaniSprite = signal<HTMLCanvasElement | null>(null);
+  private readonly kaniCanvas = viewChild<ElementRef<HTMLCanvasElement>>('kaniCanvas');
+  private kaniViewer: KaniViewer | null = null;
+  private kaniRequest = 0;
+  private draggingKani = false;
 
   constructor() {
     afterNextRender(() => void this.startCamera());
@@ -80,6 +111,15 @@ export class PhotoPage implements OnDestroy {
       const canvas = this.editor()?.nativeElement;
       if (canvas) this.drawPreview(canvas);
     });
+    // 卡尼是一張算好的去背圖：換動作／表情或換到編輯畫面時才重畫，移動和縮放只改 CSS
+    effect(() => {
+      const canvas = this.kaniCanvas()?.nativeElement;
+      const sprite = this.kaniSprite();
+      if (!canvas || !sprite) return;
+      canvas.width = sprite.width;
+      canvas.height = sprite.height;
+      canvas.getContext('2d')!.drawImage(sprite, 0, 0);
+    });
     effect((onCleanup) => {
       const enabled = this.hoodEnabled();
       const live = this.stage() === 'camera';
@@ -92,6 +132,7 @@ export class PhotoPage implements OnDestroy {
 
   ngOnDestroy(): void {
     this.stopCamera();
+    this.closeKani();
     this.sourceRequest++;
     this.releaseSource();
     void this.faceDetector?.then((detector) => detector.close(), () => undefined);
@@ -156,7 +197,8 @@ export class PhotoPage implements OnDestroy {
     c.height = size.h;
     c.getContext('2d')!.drawImage(v, 0, 0, size.w, size.h);
     this.sourceRequest++;
-    this.useSource(c);
+    const view = { w: v.clientWidth, h: v.clientHeight };
+    this.useSource(c, view.w && view.h ? outputSizeFor(view) : ALBUM_OUT_SIZE);
   }
 
   protected async onFile(ev: Event): Promise<void> {
@@ -180,20 +222,24 @@ export class PhotoPage implements OnDestroy {
         bmp.close();
         bmp = c;
       }
-      this.useSource(bmp);
+      this.useSource(bmp, ALBUM_OUT_SIZE);
     } catch {
       if (request === this.sourceRequest) this.camError.set('無法讀取這張相片，請換一張試試');
     }
   }
 
-  private useSource(src: Source): void {
+  private useSource(src: Source, out: Size): void {
     this.releaseSource();
+    this.outSize.set(out);
     this.source.set(src);
     this.stopCamera();
     this.invalidateResult();
     this.photoFaces.set([]);
     this.faceStatus.set(this.hoodEnabled() ? 'loading' : 'idle');
-    this.transform.set(coverTransform({ w: src.width, h: src.height }, OUT_SIZE));
+    this.transform.set(coverTransform({ w: src.width, h: src.height }, out));
+    this.pointers.clear();
+    this.pinchDist = 0;
+    this.kaniPick.set(null);
     this.stage.set('edit');
   }
 
@@ -210,6 +256,7 @@ export class PhotoPage implements OnDestroy {
     this.invalidateResult();
     this.pointers.clear();
     this.pinchDist = 0;
+    this.kaniPick.set(null);
     setTimeout(() => {
       if (request === this.sourceRequest) void this.startCamera();
     });
@@ -273,14 +320,15 @@ export class PhotoPage implements OnDestroy {
             if (video.readyState >= 2 && video.currentTime !== lastVideoTime && video.videoWidth) {
               lastVideoTime = video.currentTime;
               const size = { w: video.videoWidth, h: video.videoHeight };
-              this.drawLiveHoods(canvas, hood, detector.detect(video, size), size);
+              this.drawLiveHoods(canvas, hood, detector.detect(video, size, true), size);
             }
           } catch {
             unavailable();
             return;
           }
           // Let camera controls and scrolling respond between slow inferences.
-          const idle = Math.max(50, LIVE_HOOD_INTERVAL - (performance.now() - started));
+          const elapsed = performance.now() - started;
+          const idle = Math.max(LIVE_HOOD_INTERVAL - elapsed, elapsed * 2);
           timer = setTimeout(drawNext, idle);
         };
         timer = setTimeout(drawNext, 0);
@@ -290,7 +338,9 @@ export class PhotoPage implements OnDestroy {
   }
 
   private drawLiveHoods(canvas: HTMLCanvasElement, hood: HTMLImageElement, faces: PhotoFace[], video: Size): void {
-    const { w, h } = limitLongSide(OUT_SIZE, LIVE_HOOD_LONG_SIDE);
+    const view = { w: canvas.clientWidth, h: canvas.clientHeight };
+    if (!view.w || !view.h) return;
+    const { w, h } = limitLongSide(outputSizeFor(view), LIVE_HOOD_LONG_SIDE);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -307,18 +357,104 @@ export class PhotoPage implements OnDestroy {
     ctx.restore();
   }
 
+  /* ───────────── 3D 卡尼 ───────────── */
+
+  protected async toggleKani(): Promise<void> {
+    if (this.kaniOn()) {
+      this.closeKani();
+      this.invalidateResult();
+      return;
+    }
+    const request = ++this.kaniRequest;
+    this.kaniOn.set(true);
+    this.kaniState.set('loading');
+    try {
+      const [{ KaniViewer }, doc] = await Promise.all([import('../profile/kani-viewer'), loadContent<KaniDoc>('kani')]);
+      if (request !== this.kaniRequest) return;
+      const viewer = await KaniViewer.createStill();
+      if (request !== this.kaniRequest) return viewer.dispose();
+      this.kaniDoc.set(doc);
+      this.kaniViewer = viewer;
+      await this.poseKani();
+      if (request === this.kaniRequest) this.kaniState.set('ready');
+    } catch (e) {
+      console.warn('[photo] 3D 卡尼載入失敗', e);
+      if (request !== this.kaniRequest) return;
+      this.closeKani();
+      this.kaniState.set('error');
+    }
+  }
+
+  private closeKani(): void {
+    this.kaniRequest++;
+    this.kaniViewer?.dispose();
+    this.kaniViewer = null;
+    this.kaniSprite.set(null);
+    this.kaniOn.set(false);
+    this.kaniPick.set(null);
+    this.kaniState.set('idle');
+  }
+
+  protected openKaniPick(kind: KaniKind): void {
+    this.kaniPick.update((now) => (now === kind ? null : kind));
+  }
+
+  protected chooseFace(key: string): void {
+    this.kaniFaceChosen = true;
+    this.kaniFace.set(key);
+    void this.poseKani();
+  }
+
+  /** 換動作；攝影師還沒自己挑過表情時，順便換成適合這個動作的表情 */
+  protected choosePose(key: string, expression?: string): void {
+    this.kaniClip.set(key);
+    if (!this.kaniFaceChosen) this.kaniFace.set(expression ?? 'happy');
+    void this.poseKani();
+  }
+
+  /** 依目前的動作和表情重算一張去背圖 */
+  private async poseKani(): Promise<void> {
+    const viewer = this.kaniViewer;
+    const sprite = await viewer?.renderStill(this.kaniClip(), this.kaniFace());
+    if (!sprite || viewer !== this.kaniViewer) return;
+    this.kaniSprite.set(sprite);
+    this.invalidateResult();
+  }
+
+  protected resizeKani(factor: number): void {
+    this.moveKani({ ...this.kaniPose(), size: this.kaniPose().size * factor });
+  }
+
+  private moveKani(pose: KaniPose): void {
+    this.kaniPose.set(clampKani(pose));
+    this.invalidateResult();
+  }
+
+  /** 自拍預覽是鏡像的；編輯畫面和輸出都不鏡像 */
+  protected mirrored(): boolean {
+    return this.stage() === 'camera' && this.facing() === 'user';
+  }
+
+  /** 這次觸控要不要給卡尼：拍照時整個畫面都可以拖，編輯時要碰到卡尼（其他地方是拖照片） */
+  private grabsKani(ev: MouseEvent): boolean {
+    if (!this.kaniSprite()) return false;
+    if (this.stage() === 'camera') return true;
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    return hitsKani(this.kaniPose(), (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, { w: r.width, h: r.height });
+  }
+
   /* ───────────── 編輯（拖曳、雙指縮放） ───────────── */
 
   /** 螢幕座標 → 輸出畫布座標的比例 */
   private canvasScale(): number {
     const c = this.editor()?.nativeElement;
-    return c ? OUT_SIZE.w / c.getBoundingClientRect().width : 1;
+    return c ? this.outSize().w / c.getBoundingClientRect().width : 1;
   }
 
   private apply(t: PhotoTransform): void {
     const source = this.source();
     if (!source) return;
-    const next = clampTransform(t, { w: source.width, h: source.height }, OUT_SIZE);
+    const next = clampTransform(t, { w: source.width, h: source.height }, this.outSize());
     const current = this.transform();
     if (current.x === next.x && current.y === next.y && current.scale === next.scale) return;
     this.transform.set(next);
@@ -327,7 +463,8 @@ export class PhotoPage implements OnDestroy {
 
   protected onPointerDown(ev: PointerEvent): void {
     if (ev.button !== 0) return;
-    (ev.target as HTMLElement).setPointerCapture(ev.pointerId);
+    if (!this.pointers.size) this.draggingKani = this.grabsKani(ev);
+    (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
     this.pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (this.pointers.size === 2) this.pinchDist = this.distance();
   }
@@ -335,6 +472,16 @@ export class PhotoPage implements OnDestroy {
   protected onPointerMove(ev: PointerEvent): void {
     const prev = this.pointers.get(ev.pointerId);
     if (!prev) return;
+    if (this.draggingKani) {
+      const before = [...this.pointers.values()];
+      this.pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+      const after = [...this.pointers.values()];
+      this.moveKani(dragKani(this.kaniPose(), before, after, { w: r.width, h: r.height }, this.mirrored()));
+      this.kaniMoved.set(true);
+      return;
+    }
+    if (this.stage() !== 'edit') return;
     const k = this.canvasScale();
     if (this.pointers.size === 1) {
       const t = this.transform();
@@ -359,6 +506,8 @@ export class PhotoPage implements OnDestroy {
 
   protected onWheel(ev: WheelEvent): void {
     ev.preventDefault();
+    if (this.grabsKani(ev)) return this.resizeKani(ev.deltaY < 0 ? 1.08 : 1 / 1.08);
+    if (this.stage() !== 'edit') return;
     const rect = this.editor()!.nativeElement.getBoundingClientRect();
     const k = this.canvasScale();
     this.apply(zoomAt(this.transform(), ev.deltaY < 0 ? 1.08 : 1 / 1.08, (ev.clientX - rect.left) * k, (ev.clientY - rect.top) * k));
@@ -372,7 +521,7 @@ export class PhotoPage implements OnDestroy {
   /* ───────────── 繪製與輸出 ───────────── */
 
   private compose(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    const out = OUT_SIZE;
+    const out = this.outSize();
     const k = w / out.w;
     const t = this.transform();
     ctx.fillStyle = '#3c4a6b';
@@ -403,11 +552,17 @@ export class PhotoPage implements OnDestroy {
     const revision = this.editRevision;
     this.saving.set(true);
     try {
-      const out = OUT_SIZE;
+      const out = this.outSize();
       const c = document.createElement('canvas');
       c.width = out.w;
       c.height = out.h;
-      this.compose(c.getContext('2d')!, out.w, out.h);
+      const ctx = c.getContext('2d')!;
+      this.compose(ctx, out.w, out.h);
+      const kani = this.kaniSprite();
+      if (kani) {
+        const r = kaniRect(this.kaniPose(), out);
+        ctx.drawImage(kani, r.x, r.y, r.w, r.h);
+      }
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', JPEG_QUALITY));
       if (!blob) throw new Error('toBlob failed');
       if (revision !== this.editRevision) return;

@@ -3,42 +3,42 @@
   "name": "夜空藍 Midnight Navy",
   "zh": "夜空藍",
   "en": "Midnight Navy",
-  "hex": "#082232"
+  "hex": "#223B82"
  },
  {
   "name": "嘉年華紅 Carnival Red",
   "zh": "嘉年華紅",
   "en": "Carnival Red",
-  "hex": "#B71002"
+  "hex": "#C32828"
  },
  {
-  "name": "星光金 Honey Gold",
+  "name": "星光金 StarLight Gold",
   "zh": "星光金",
-  "en": "Honey Gold",
-  "hex": "#C37B2F"
+  "en": "StarLight Gold",
+  "hex": "#F7C369"
  },
  {
   "name": "羊毛奶油 Fleece Cream",
   "zh": "羊毛奶油",
   "en": "Fleece Cream",
-  "hex": "#C0AB9E"
+  "hex": "#EBDAB7"
  },
  {
-  "name": "臉蛋象牙白 Ivory Face",
-  "zh": "臉蛋象牙白",
+  "name": "臉蛋粉 Ivory Face",
+  "zh": "臉蛋粉",
   "en": "Ivory Face",
-  "hex": "#E2D9D2"
+  "hex": "#F6D6B8"
  },
  {
-  "name": "耳朵粉 Ear Pink",
-  "zh": "耳朵粉",
+  "name": "潤耳粉 Ear Pink",
+  "zh": "潤耳粉",
   "en": "Ear Pink",
-  "hex": "#D78F89"
+  "hex": "#F4997D"
  },
  {
-  "name": "蹄手可可 Cocoa Hoof",
-  "zh": "蹄手可可",
+  "name": "羊蹄可可 Cocoa Hoof",
+  "zh": "羊蹄可可",
   "en": "Cocoa Hoof",
-  "hex": "#351911"
+  "hex": "#5F3327"
  }
 ]
