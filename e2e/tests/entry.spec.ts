@@ -13,12 +13,13 @@ test.describe('首頁入口', () => {
     await enter.click();
     await expect(page.getByRole('alert')).toHaveText('請輸入 8 碼數字員工編號');
     await employeeId.fill('０００００００１');
+    await expect(employeeId).toHaveValue('00000001');
     await enter.click();
     await expect(page).toHaveURL(/\/map$/);
     await expect(page.getByText('目前登入的員編為 00000001')).toBeVisible();
 
     const facilities = page.getByRole('navigation', { name: '園區設施' });
-    for (const label of ['桌菜菜單', '得獎名單', '吉祥物拍照']) {
+    for (const label of ['美味菜單', '中獎名單', '來拍張照片吧！']) {
       await expect(facilities.getByRole('link', { name: label })).toBeVisible();
     }
     await expect(page.locator('a.stage').getByText('節目表')).toBeVisible();
@@ -34,6 +35,30 @@ test.describe('首頁入口', () => {
     await expect(page.getByRole('tabpanel').getByRole('listitem').first()).toBeVisible();
 
     expect(errors).toEqual([]);
+  });
+
+  test('員工編號：最多八碼，換號碼時不會和舊號碼拼成別的編號', async ({ page }) => {
+    await page.goto('/');
+    const employeeId = page.getByRole('textbox', { name: '員工編號' });
+    const paste = (text: string) =>
+      employeeId.evaluate((el, value) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text', value);
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      }, text);
+    await expect(employeeId).toHaveAttribute('maxlength', '8');
+    await employeeId.fill('000012');
+    await employeeId.fill('00000034'); // 全選後取代
+    await expect(employeeId).toHaveValue('00000034');
+    await employeeId.press('End');
+    await employeeId.pressSequentially('9'); // 第九碼不收
+    await expect(employeeId).toHaveValue('00000034');
+    await paste('0000-0056'); // 貼上完整八碼：整組取代
+    await expect(employeeId).toHaveValue('00000056');
+    await paste('123'); // 會超過八碼：不收
+    await expect(employeeId).toHaveValue('00000056');
+    await page.getByRole('button', { name: '清除員工編號' }).click();
+    await expect(employeeId).toHaveValue('');
   });
 
   test('不存在的網址回到大門', async ({ page }) => {

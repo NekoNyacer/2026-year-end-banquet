@@ -90,6 +90,8 @@
     -webkit-text-size-adjust: 100%;
     color: var(--color-base-content);
     background: var(--color-base-200);
+    /* 關閉瀏覽器的左右滑動換頁（Android Chrome、桌面觸控板）；Ionic 的在 app.config.ts 關閉 */
+    overscroll-behavior-x: none;
   }
 
   /* 隱藏捲動條並保留捲動，包含 Ionic 的內容區。 */

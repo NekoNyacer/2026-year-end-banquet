@@ -1,6 +1,6 @@
 /**
- * 卡尼 3D 檢視器（three.js）——角色介紹頁「認識卡尼」與拍照頁（合照）用。
- * 這個檔案只會在打開「認識卡尼」、或拍照頁加入卡尼時動態載入，three.js 不進首屏 bundle。
+ * 卡尼 3D 檢視器（three.js）——角色介紹頁「認識卡尼」、拍照頁（合照）與大門用。
+ * 這個檔案只會在打開「認識卡尼」、拍照頁加入卡尼、或大門可以使用之後才動態載入，three.js 不進首屏 bundle。
  * 素材：assets/kani/3d/（starsheep.glb、13 張臉部小圖、manifest.json，來自 StarSheep three.js 素材包 1218）。
  *
  * - 左右拖曳旋轉（鎖住上下角度）、雙指或滾輪縮放；鏡頭依畫面比例自動取景，預設整隻入鏡，最多放大 MAX_ZOOM 倍。
@@ -110,6 +110,7 @@ export class KaniViewer {
   private constructor(
     private readonly host: HTMLElement | null, // null＝靜態圖模式
     readonly manifest: KaniManifest,
+    private readonly fixedZoom: boolean,
   ) {
     const r = (this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }));
     r.setPixelRatio(host ? Math.min(devicePixelRatio, 2) : 1);
@@ -178,19 +179,20 @@ export class KaniViewer {
     this.visibility.observe(host);
   }
 
-  static create(host: HTMLElement): Promise<KaniViewer> {
-    return KaniViewer.open(host);
+  /** fixedZoom：探頭等較寬的動作不退鏡頭，卡尼大小不變；host 要夠寬（大門），否則會切到手 */
+  static create(host: HTMLElement, fixedZoom = false): Promise<KaniViewer> {
+    return KaniViewer.open(host, fixedZoom);
   }
 
   static createStill(): Promise<KaniViewer> {
     return KaniViewer.open(null);
   }
 
-  private static async open(host: HTMLElement | null): Promise<KaniViewer> {
+  private static async open(host: HTMLElement | null, fixedZoom = false): Promise<KaniViewer> {
     const res = await fetch(`${BASE}manifest.json`);
     if (!res.ok) throw new Error(`manifest HTTP ${res.status}`);
     const manifest = (await res.json()) as KaniManifest;
-    const viewer = new KaniViewer(host, manifest);
+    const viewer = new KaniViewer(host, manifest, fixedZoom);
     try {
       await viewer.load();
     } catch (e) {
@@ -380,7 +382,8 @@ export class KaniViewer {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.1);
     this.mixer?.update(dt);
-    const wide = FIT_HALF_WIDTH / (WIDE_CLIPS[this.active?.getClip().name ?? ''] ?? FIT_HALF_WIDTH);
+    const clip = this.fixedZoom ? '' : (this.active?.getClip().name ?? '');
+    const wide = FIT_HALF_WIDTH / (WIDE_CLIPS[clip] ?? FIT_HALF_WIDTH);
     if (Math.abs(this.camera.zoom - wide) > 0.001) {
       this.camera.zoom = MathUtils.damp(this.camera.zoom, wide, 6, dt);
       this.camera.updateProjectionMatrix();
